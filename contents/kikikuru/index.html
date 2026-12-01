@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja" class="is-boot">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex">
+  <title>キキクル</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/danger.css?v=typebig">
+</head>
+<body>
+  <p id="boot-status" role="status">画面を準備しています</p>
+  <div id="app">
+    <article class="led-screen" id="stage">
+      <header class="led-header" id="header">
+        <div class="led-title-bar">
+          <h1 class="led-title" id="content-title">土砂キキクル</h1>
+        </div>
+        <div class="led-sub-bar">
+          <div class="led-stamp" id="updated-time">データ取得中</div>
+          <div class="led-point" id="pref-name">大阪府</div>
+          <div class="status is-sync" id="status">更新確認中</div>
+        </div>
+      </header>
+      <div class="led-body">
+        <div class="map-stage" id="map-stage">
+          <div class="map-canvas" id="map" role="img" aria-label="キキクル地図"></div>
+          <div class="map-fx" aria-hidden="true">
+            <div class="map-sweep"></div>
+            <div class="map-scan"></div>
+          </div>
+        </div>
+        <aside class="info-panel" id="info-panel">
+          <div class="panel-area" id="panel-area">大阪府</div>
+          <p class="wx-hint" id="panel-hint">土砂キキクル</p>
+          <div class="type-rail" id="type-rail" aria-hidden="true"></div>
+          <div class="section-label">危険度</div>
+          <div class="legend" id="legend"></div>
+          <div class="time-grid">
+            <div>
+              <span class="k">データ更新</span>
+              <strong id="panel-updated">—</strong>
+            </div>
+            <div>
+              <span class="k">対象</span>
+              <strong id="panel-pref">大阪府</strong>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <div class="map-attribution" id="attr">市区町村界 ／ キキクル © 気象庁</div>
+    </article>
+  </div>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/config.js?v=status2"></script>
+  <script src="js/prefectures.js?v=status2"></script>
+  <script src="js/kikikuru-api.js?v=status2"></script>
+  <script src="js/map.js?v=status2"></script>
+  <script src="js/app.js?v=status2"></script>
+</body>
+</html>

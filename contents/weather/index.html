@@ -1,0 +1,360 @@
+﻿<!DOCTYPE html>
+<html lang="ja" class="is-kiosk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>天気予報サイネージ</title>
+  <style>
+    html.is-boot { background: #c8ebff; }
+    html.is-boot .led-screen { visibility: visible; }
+    html, body { margin: 0; width: 100%; height: 100%; background: #c8ebff; overflow: hidden; }
+    #led-screen {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      background-color: #c8ebff;
+      --card-scale: 0.748052;
+      --title-scale: 1.3;
+      --header-title-height: 87px;
+      --header-height: 60px;
+      --footer-height: 150px;
+      --footer-gap: 42px;
+      --box-radius: 8px;
+      --card-box-w: 200px;
+      --card-box-h: 260px;
+    }
+    html[data-orient="portrait"] #led-screen {
+      width: 1080px;
+      height: 1920px;
+    }
+    html[data-boot-content="weekly_weather"] #led-screen,
+    html[data-boot-content="weekly_precip"] #led-screen {
+      background-color: var(--boot-season-bg, #c8ebff);
+      background-image: var(--boot-season-image, url("img/weekly-frame.svg?v=pref534"));
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+    }
+    html[data-orient="portrait"][data-boot-content="weekly_weather"] #led-screen,
+    html[data-orient="portrait"][data-boot-content="weekly_precip"] #led-screen {
+      background-color: var(--boot-season-bg, #c8ebff);
+      background-image: var(--boot-season-image, url("img/weekly-frame-portrait.svg?v=pref537"));
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+    }
+    #boot-status {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      background: #c8ebff;
+      color: #0a2f7a;
+      font: 700 28px/1.4 "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      letter-spacing: 0.06em;
+    }
+    html.is-boot #boot-status { display: none; }
+    /* 外部CSS未読込時の最低限フォールバック（本定義は weather.css） */
+    .forecast-grid {
+      display: grid;
+      grid-template-columns: var(--city-col-width, 14%) repeat(7, minmax(0, 1fr));
+      grid-template-rows: var(--day-head-height, auto) repeat(var(--forecast-rows, 5), minmax(0, 1fr));
+      row-gap: var(--forecast-gap, 3px);
+      column-gap: var(--forecast-col-gap, var(--forecast-gap, 3px));
+      min-width: 0;
+      min-height: 0;
+    }
+    .wx-icon svg,
+    svg.jma-icon,
+    .led-title-mark svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+  </style>
+  <link rel="stylesheet" href="css/base.css?v=pref562">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/weather.css?v=pref577">
+  <link rel="modulepreload" href="js/app.js?v=pref577">
+  <link rel="modulepreload" href="js/area-master.js?v=pref560">
+  <script>
+    (function () {
+      try { document.documentElement.classList.remove("is-boot"); } catch (e) { /* ignore */ }
+      try {
+        var q = new URLSearchParams(window.location.search);
+        var content = String(q.get("content") || "").toLowerCase();
+        var region = String(q.get("region") || "national").toLowerCase();
+        var orient = String(q.get("orient") || q.get("orientation") || "").toLowerCase();
+        var vw = Number(q.get("vw") || q.get("w") || 0);
+        var vh = Number(q.get("vh") || q.get("h") || 0);
+        var portrait = orient === "portrait" || orient === "vertical" || orient === "tate" || q.get("portrait") === "1" || (vw > 0 && vh > vw);
+        if (portrait) document.documentElement.setAttribute("data-orient", "portrait");
+        else document.documentElement.setAttribute("data-orient", "landscape");
+        if (content === "weekly-pop" || content === "weeklypop") content = "weekly_precip";
+        if (content === "weekly" || content === "weekly-weather") content = "weekly_weather";
+        var isWeekly = content === "weekly_precip" || content === "weekly_weather";
+        if (isWeekly) document.documentElement.setAttribute("data-boot-content", content);
+        /* 縦・横とも：JST月で季節背景を先に当てる（週間のみ） */
+        if (isWeekly) {
+          var month = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", month: "numeric" }).format(new Date()));
+          var seasons = portrait ? {
+            spring: { bg: "#fff0f4", img: "img/seasons/spring-1080x1920.jpg?v=pref560" },
+            summer: { bg: "#e8f6ff", img: "img/seasons/summer-1080x1920.png?v=pref560" },
+            autumn: { bg: "#fff6ea", img: "img/seasons/autumn-1080x1920.jpg?v=pref560" },
+            winter: { bg: "#eef4ff", img: "img/seasons/winter-1080x1920.jpg?v=pref560" }
+          } : {
+            spring: { bg: "#fff0f4", img: "img/seasons/spring-1920x1080.jpg?v=pref560" },
+            summer: { bg: "#e8f6ff", img: "img/seasons/summer-1920x1080.jpg?v=pref560" },
+            autumn: { bg: "#fff6ea", img: "img/seasons/autumn-1920x1080.jpg?v=pref560" },
+            winter: { bg: "#eef4ff", img: "img/seasons/winter-1920x1080.jpg?v=pref560" }
+          };
+          var season = (month >= 3 && month <= 5) ? "spring"
+            : (month >= 6 && month <= 8) ? "summer"
+            : (month >= 9 && month <= 11) ? "autumn" : "winter";
+          var s = seasons[season];
+          document.documentElement.style.setProperty("--boot-season-bg", s.bg);
+          document.documentElement.style.setProperty("--boot-season-image", "url(\"" + s.img + "\")");
+          document.documentElement.setAttribute("data-boot-season", season);
+        }
+        var regionNames = { national:"全国", hokkaido:"北海道", tohoku:"東北", kanto:"関東", chubu:"中部", kinki:"近畿", chugoku:"中国", shikoku:"四国", kyushu:"九州", okinawa:"沖縄" };
+        var contentNames = {
+          today_weather:"今日の天気", today_precip:"今日の降水確率",
+          tomorrow_weather:"明日の天気", tomorrow_precip:"明日の降水確率",
+          weekly_weather:"週間天気", weekly_precip:"週間降水確率"
+        };
+        var title = (regionNames[region] || "全国") + "｜" + (contentNames[content] || "今日の天気");
+        document.documentElement.setAttribute("data-boot-title", title);
+        document.title = title;
+        /* 最初の描画から正しい見出しを出す（全国｜今日の天気のちらつき防止） */
+        document.addEventListener("DOMContentLoaded", function () {
+          var el = document.getElementById("led-title");
+          if (el) el.textContent = title;
+        });
+        /* 週間表は地図・地点JSONを先読みしない */
+        if (isWeekly) {
+          var link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "image";
+          var bootSeason = document.documentElement.getAttribute("data-boot-season") || "autumn";
+          var seasonFiles = portrait ? {
+            spring: "img/seasons/spring-1080x1920.jpg?v=pref560",
+            summer: "img/seasons/summer-1080x1920.png?v=pref560",
+            autumn: "img/seasons/autumn-1080x1920.jpg?v=pref560",
+            winter: "img/seasons/winter-1080x1920.jpg?v=pref560"
+          } : {
+            spring: "img/seasons/spring-1920x1080.jpg?v=pref560",
+            summer: "img/seasons/summer-1920x1080.jpg?v=pref560",
+            autumn: "img/seasons/autumn-1920x1080.jpg?v=pref560",
+            winter: "img/seasons/winter-1920x1080.jpg?v=pref560"
+          };
+          link.href = seasonFiles[bootSeason] || seasonFiles.autumn;
+          document.head.appendChild(link);
+          var weather = document.createElement("link");
+          weather.rel = "preload";
+          weather.as = "fetch";
+          weather.href = "data/weather.json?v=pref522";
+          weather.crossOrigin = "anonymous";
+          document.head.appendChild(weather);
+        } else {
+          [["data/weather.json?v=pref522","fetch"],["data/locations.json?v=pref522","fetch"],["maps/japan.svg?v=pref507","fetch"]].forEach(function (item) {
+            var l = document.createElement("link");
+            l.rel = "preload";
+            l.as = item[1];
+            l.href = item[0];
+            if (item[1] === "fetch") l.crossOrigin = "anonymous";
+            document.head.appendChild(l);
+          });
+        }
+      } catch (e) { /* ignore */ }
+      if (navigator.serviceWorker) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) { reg.unregister(); });
+        });
+      }
+    })();
+  </script>
+</head>
+<body class="is-kiosk">
+  <p id="boot-status" role="status">読込中</p>
+  <div id="studio-root" hidden>
+    <form class="studio-bar" id="studio-bar">
+      <label>
+        地域
+        <select id="region-select" name="region"></select>
+      </label>
+      <label>
+        コンテンツ
+        <select id="content-select" name="content"></select>
+      </label>
+      <label>
+        幅
+        <input id="viewport-width" name="vw" type="number" min="160" max="7680" step="1" value="1920">
+      </label>
+      <label>
+        高さ
+        <input id="viewport-height" name="vh" type="number" min="120" max="4320" step="1" value="1080">
+      </label>
+      <div class="studio-presets" id="viewport-presets" aria-label="確認用サイズ"></div>
+      <div id="studio-map-tools" class="studio-map-tools">
+        <label>
+          タイトル大きさ <span id="title-scale-value">1.00</span>
+          <input id="title-scale" type="range" min="0.6" max="2.8" step="0.02" value="1">
+        </label>
+        <label>
+          列島 拡大 <span id="map-scale-value">1.00</span>
+          <input id="map-scale" type="range" min="0.4" max="3.6" step="0.02" value="1">
+        </label>
+        <label>
+          列島 回転 <span id="map-rotate-value">0°</span>
+          <input id="map-rotate" type="range" min="-40" max="40" step="1" value="0">
+        </label>
+        <label>
+          列島 左右
+          <input id="map-x" type="range" min="-48" max="48" step="0.5" value="0">
+        </label>
+        <label>
+          列島 上下
+          <input id="map-y" type="range" min="-48" max="48" step="0.5" value="0">
+        </label>
+        <label>
+          ボックス大きさ <span id="card-scale-value">1.00</span>
+          <span id="card-size-px">—</span>
+          <input id="card-scale" type="range" min="0.28" max="3" step="0.02" value="1">
+        </label>
+        <label>
+          ボックス幅
+          <input id="card-width-px" name="cardw" type="number" min="28" max="720" step="1" value="160">
+        </label>
+        <button type="button" id="layout-commit">配置を固定</button>
+        <button type="button" id="layout-undo">配置を戻す</button>
+        <button type="button" id="layout-reset">確定配置へ戻す</button>
+      </div>
+      <div id="card-tools" class="studio-card-tools" hidden>
+        <span class="studio-card-heading">ボックス位置 左右％ / 上下％</span>
+        <div id="card-editors"></div>
+      </div>
+      <p class="studio-hint">管理画面が親です。ここで地図やボックスを動かすと、その地域の今日／明日の天気・降水が全部同じになります。「配置を固定」で保存、「配置を戻す」で直前の操作に戻れます。「確定配置へ戻す」は同梱の確定位置です。</p>
+      <div class="studio-metrics" id="preview-metrics"></div>
+    </form>
+    <div id="preview-stage">
+      <div class="signage-slot" id="signage-slot">
+        <iframe id="signage-frame" title="本番画面" scrolling="no"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div id="app">
+    <article class="led-screen" id="led-screen">
+      <header class="led-header">
+        <div class="led-title-stack">
+          <div class="led-title-bar">
+            <span class="led-title-mark" aria-hidden="true">
+              <svg viewBox="-6 -6 76 76" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="32" r="12" fill="currentColor"/>
+                <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
+                  <path d="M32 6v8M32 50v8M6 32h8M50 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6"/>
+                </g>
+              </svg>
+            </span>
+            <h1 class="led-title" id="led-title">読込中</h1>
+          </div>
+          <div class="led-title-bar led-sub-bar">
+            <div class="led-stamp" id="led-stamp">更新準備中</div>
+          </div>
+        </div>
+      </header>
+      <div class="led-body">
+        <div class="map-stage" id="map-stage"></div>
+      </div>
+      <div class="map-attribution" id="map-attribution"></div>
+      <footer class="led-footer">
+        <div class="led-note-bar">
+          <span class="led-note-mark" aria-hidden="true">
+            <span class="led-note-icon-box">
+              <span class="wx-icon" id="led-note-icon"></span>
+            </span>
+          </span>
+          <div class="led-note" id="led-note"></div>
+          <p class="jma-credit">出典：<a href="https://www.jma.go.jp/bosai/forecast/">気象庁</a>（jma.go.jp）</p>
+        </div>
+      </footer>
+    </article>
+    <aside id="debug-overlay" hidden></aside>
+  </div>
+  <script>
+    (function () {
+      var screen = document.getElementById("led-screen");
+      if (!screen) return;
+      var bootTitle = document.documentElement.getAttribute("data-boot-title");
+      var bootContent = document.documentElement.getAttribute("data-boot-content");
+      var bootOrient = document.documentElement.getAttribute("data-orient");
+      if (bootContent) screen.setAttribute("data-content", bootContent);
+      if (bootOrient === "portrait") screen.setAttribute("data-shape", "portrait");
+      if (bootTitle) {
+        var titleEl = document.getElementById("led-title");
+        if (titleEl) titleEl.textContent = bootTitle;
+      }
+      /* モジュール前から表枠を出し、空画面を防ぐ */
+      if (bootContent === "weekly_weather" || bootContent === "weekly_precip") {
+        var stage = document.getElementById("map-stage");
+        if (stage && !stage.querySelector(".forecast-table")) {
+          var q = String(location.search);
+          var rows = 5;
+          if (bootOrient === "portrait" && (q.indexOf("region=national") >= 0 || q.indexOf("region=kinki") >= 0)) rows = 6;
+          if (bootOrient === "portrait" && q.indexOf("region=kanto") >= 0) rows = 7;
+          var head = '<span class="forecast-city-h" aria-hidden="true"></span>';
+          for (var i = 0; i < 7; i++) head += '<span class="forecast-day-h"></span>';
+          var body = "";
+          for (var r = 0; r < rows; r++) {
+            body += '<span class="forecast-city"></span>';
+            for (var c = 0; c < 7; c++) body += '<div class="forecast-cell"></div>';
+          }
+          stage.innerHTML = '<div class="forecast-table" data-content="' + bootContent + '" data-rows="' + rows + '" style="--forecast-rows:' + rows + '"><div class="forecast-grid">' + head + body + '</div></div>';
+        }
+      }
+      var params = new URLSearchParams(window.location.search);
+      if (Number(params.get("vw")) > 0 && Number(params.get("vh")) > 0) return;
+      function designSize() {
+        var orient = document.documentElement.getAttribute("data-orient");
+        if (orient === "portrait") return { w: 1080, h: 1920 };
+        return { w: 1920, h: 1080 };
+      }
+      function fit() {
+        var d = designSize();
+        var w = window.innerWidth || d.w;
+        var h = window.innerHeight || d.h;
+        var scale = Math.min(w / d.w, h / d.h);
+        var ox = (w - d.w * scale) / 2;
+        var oy = (h - d.h * scale) / 2;
+        screen.style.position = "absolute";
+        screen.style.left = "0";
+        screen.style.top = "0";
+        screen.style.width = d.w + "px";
+        screen.style.height = d.h + "px";
+        screen.style.transformOrigin = "0 0";
+        screen.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + scale + ")";
+      }
+      fit();
+      window.addEventListener("resize", fit);
+      window.__ledBootFit = fit;
+      window.__ledClearBootFit = function () {
+        if (window.__ledBootFit) {
+          window.removeEventListener("resize", window.__ledBootFit);
+          window.__ledBootFit = null;
+        }
+      };
+    })();
+  </script>
+  <script type="module" src="js/app.js?v=pref577"></script>
+</body>
+</html>

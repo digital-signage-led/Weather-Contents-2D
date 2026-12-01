@@ -256,22 +256,42 @@ function renderUrl() {
   $("public-url").title = url;
 }
 
-function renderPreview() {
+function previewSrc() {
   const category = currentCategory();
   const content = currentContent();
   const area = currentArea();
   const place = currentPlace();
-  const stage = $("preview-stage");
-  const wrap = stage.parentElement;
-  const portrait = supportsOrient() && state.orient === "portrait";
-  wrap.classList.toggle("is-portrait", portrait);
-  const orient = portrait ? "縦" : "横";
-  stage.innerHTML = `
-    <div class="preview-card">
-      <h3>${content.name}</h3>
-      <p>${category.name}　${area.name}　${place?.label || place?.name || ""}${supportsOrient() ? `　${orient}` : ""}</p>
-    </div>
-  `;
+  const params = new URLSearchParams();
+  const title = `${area.name}｜${content.name}`;
+  const point = place?.label || place?.name || area.name;
+  if (category.id === "weather") {
+    params.set("region", area.slug);
+    params.set("content", content.id);
+    if (state.orient === "portrait") params.set("orient", "portrait");
+  } else if (category.id === "wbgt") {
+    params.set("site_id", place?.id || "tokyo");
+    params.set("mode", "wbgt");
+    params.set("pitch", "P3.47");
+    params.set("inch", "100");
+    params.set("fit", "1");
+    params.set("embed", "1");
+    params.set("v", "132");
+  } else {
+    params.set("title", title);
+    params.set("point", point);
+    params.set("kicker", content.name);
+  }
+  return `contents/${category.id}/?${params.toString()}`;
+}
+
+function renderPreview() {
+  const src = previewSrc();
+  const frame = $("preview-frame");
+  frame.parentElement.classList.toggle("is-portrait", supportsOrient() && state.orient === "portrait");
+  if (frame.dataset.src !== src) {
+    frame.dataset.src = src;
+    frame.src = src;
+  }
 }
 
 function syncBrowserUrl() {

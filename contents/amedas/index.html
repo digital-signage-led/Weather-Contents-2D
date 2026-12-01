@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>観測情報</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/signage.css">
+</head>
+<body>
+  <div id="app">
+    <article class="led-screen" data-ready="1">
+      <header class="led-header">
+        <div class="led-title-bar">
+          <h1 class="led-title">東京都｜アメダス気温</h1>
+        </div>
+        <div class="led-sub-bar">
+          <div class="led-stamp">データ取得中</div>
+          <div class="led-point">東京</div>
+        </div>
+      </header>
+      <div class="led-body">
+        <div class="map-stage">
+          <div class="cycle-bar" aria-hidden="true"><i></i></div>
+          <div class="map-canvas"></div>
+        </div>
+        <aside class="info-panel">
+          <div class="panel-kicker">アメダス気温</div>
+          <div class="obs-station">東京<small>アメダス</small></div>
+          <div class="obs-main">
+            <div class="obs-value is-temp">—<small>℃</small></div>
+          </div>
+          <div class="time-grid">
+            <div><span class="k">観測時刻</span><strong>更新待ち</strong></div>
+            <div><span class="k">画面更新</span><strong>—</strong></div>
+          </div>
+        </aside>
+      </div>
+      <div class="map-attribution">都道府県界 ／ アメダス © 気象庁</div>
+    </article>
+  </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var title = document.querySelector(".led-title");
+      var point = document.querySelector(".led-point");
+      var kicker = document.querySelector(".panel-kicker");
+      if (q.get("title") && title) title.textContent = q.get("title");
+      if (q.get("point") && point) point.textContent = q.get("point");
+      if (q.get("kicker") && kicker) kicker.textContent = q.get("kicker");
+      var screen = document.querySelector(".led-screen");
+      function fit() {
+        var w = window.innerWidth || 1920;
+        var h = window.innerHeight || 1080;
+        var scale = Math.min(w / 1920, h / 1080);
+        screen.style.position = "absolute";
+        screen.style.left = "0";
+        screen.style.top = "0";
+        screen.style.transformOrigin = "0 0";
+        screen.style.transform = "translate(" + ((w - 1920 * scale) / 2) + "px," + ((h - 1080 * scale) / 2) + "px) scale(" + scale + ")";
+      }
+      fit();
+      window.addEventListener("resize", fit);
+    })();
+  </script>
+</body>
+</html>

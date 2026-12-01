@@ -1,0 +1,1548 @@
+.map-stage {
+  position: absolute;
+  inset: 0 0 var(--footer-height) 0;
+  width: auto;
+  height: auto;
+  background: var(--bg-sea);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 邱ｨ髮・ｸｭ繧よ悽逡ｪ縺ｨ蜷後§縺剰・蜿ｰ縺ｧ繧ｯ繝ｪ繝・・縺励√・縺ｿ蜃ｺ縺励ｒ隕矩・＆縺ｪ縺・*/
+html.is-edit .map-fit,
+html.is-edit .map-cards {
+  overflow: visible;
+}
+
+.map-fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.map-fit.is-dragging-map {
+  cursor: grabbing;
+}
+
+.map-resize {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-right: 3px solid #3d7eff;
+  border-bottom: 3px solid #3d7eff;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.led-screen[data-region="national"] .map-fit {
+  aspect-ratio: 1 / 1;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+}
+
+/*
+  公開だけ下げる。管理画面の iframe は 1920×1080 をそのまま描く。
+  WEB は窓にスケールするため、同じ座標でも全国図が上に寄って見える。
+  確定座標（layout-defaults）は触らない。
+*/
+html:not(.is-edit) .led-screen[data-region="national"] .map-fit {
+  transform: translateY(8%);
+}
+
+.led-screen[data-region="national"] .map-geo,
+.led-screen[data-region="national"] .map-leaders {
+  top: calc(50% - 50% * var(--map-scale, 1) * var(--map-fit, 1) + var(--map-y, 0%));
+}
+
+.led-screen[data-region="national"] .map-cards {
+  top: 0;
+}
+
+.map-geo {
+  position: absolute;
+  width: calc(100% * var(--map-scale, 1) * var(--map-fit, 1));
+  height: calc(100% * var(--map-scale, 1) * var(--map-fit, 1));
+  left: calc(50% - 50% * var(--map-scale, 1) * var(--map-fit, 1) + var(--map-x, 0%));
+  top: calc(50% - 50% * var(--map-scale, 1) * var(--map-fit, 1) + var(--map-y, 0%) - var(--map-lift, 0%));
+  transform: none;
+  transform-origin: 50% 50%;
+  overflow: visible;
+}
+
+/* 蜈ｱ騾・japan.svg + 蟇ｾ雎｡蝨ｰ譁ｹ縺ｸ縺ｮ蟇・ｊ・医き繝ｼ繝牙・縺ｮ菴咏區縺ｯ contain 蛛ｴ縺ｧ遒ｺ菫晢ｼ・*/
+.led-screen[data-region="national"] {
+  --map-fit: 0.96;
+}
+
+.led-screen[data-region="kyushu"] {
+  --map-fit: 1.08;
+}
+
+.led-screen[data-region="kinki"] {
+  --map-fit: 0.96;
+}
+
+/* 東北は縦長で右端が切れやすいので縮小して全体を収める */
+.led-screen[data-region="tohoku"] {
+  --map-fit: 0.82;
+}
+
+.led-screen[data-region="kanto"],
+.led-screen[data-region="chugoku"],
+.led-screen[data-region="shikoku"] {
+  --map-fit: 0.98;
+}
+
+/* 中部は縦長（佐渡〜津）。縮小して南端を帯の上に収める */
+.led-screen[data-region="chubu"] {
+  --map-fit: 0.7;
+  --map-lift: 3%;
+}
+
+.led-screen[data-region="hokkaido"] {
+  --map-fit: 1.14;
+}
+
+.led-screen[data-region="okinawa"] {
+  --map-fit: 0.94;
+}
+
+.led-screen.is-map-rotated .map-geo {
+  transform: rotate(var(--map-rotate, 0deg));
+}
+
+.map-core {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.map-square {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.map-square .map-svg,
+.map-square .map-pins {
+  position: absolute;
+  inset: 0;
+}
+
+.map-svg,
+.map-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.map-svg path {
+  fill-rule: nonzero;
+  stroke: none !important;
+}
+
+.map-svg .map-fills-top path,
+.map-svg .map-fills-top polygon,
+.map-svg .map-fills-top rect,
+.map-svg .map-fills-top circle,
+.map-svg .map-island {
+  fill: var(--map-land) !important;
+  fill-rule: nonzero !important;
+  stroke: none !important;
+}
+
+.map-svg .map-land-tris {
+  display: none;
+}
+
+.map-svg .map-fills,
+.map-svg .map-fills-cover {
+  fill: var(--map-land);
+}
+
+.led-screen:not([data-region="national"]) .map-svg .map-fills.map-focus > path:not(.map-as-dim),
+.led-screen:not([data-region="national"]) .map-svg .map-fills-cover.map-focus:not(.map-dim) path,
+.led-screen:not([data-region="national"]) .map-svg .map-fills .map-as-focus {
+  fill: var(--map-land, #76c85a) !important;
+  fill-rule: nonzero !important;
+  /* 逵悟｢・・蝪励ｊ繝代せ縺ｮ逋ｽ譫・医ぜ繝ｼ繝縺ｫ霑ｽ蠕難ｼ・*/
+  stroke: #ffffff !important;
+  stroke-width: 0.07 !important;
+  stroke-linejoin: round !important;
+  stroke-linecap: round !important;
+  paint-order: fill stroke;
+  vector-effect: none;
+}
+
+.led-screen .map-svg .map-fills path[data-pref="25"],
+.led-screen:not([data-region="national"]) .map-svg .map-fills.map-focus > path[data-pref="25"],
+.led-screen:not([data-region="national"]) .map-svg .map-fills .map-as-focus[data-pref="25"] {
+  fill-rule: evenodd !important;
+}
+
+.led-screen:not([data-region="national"]) .map-svg .map-fills.map-dim > path,
+.led-screen:not([data-region="national"]) .map-svg .map-fills-cover.map-dim path,
+.led-screen:not([data-region="national"]) .map-svg .map-fills .map-as-dim {
+  fill: var(--map-neighbor, #b4b8bf) !important;
+  fill-rule: nonzero !important;
+  stroke: none !important;
+}
+
+.map-svg .map-fills path[data-pref="25"] {
+  fill-rule: evenodd !important;
+}
+
+.map-svg .map-lakes,
+.map-svg .map-lakes path,
+.map-svg .map-biwa,
+.map-svg .map-biwa path {
+  fill: #c8ebff !important;
+  stroke: none !important;
+}
+
+.map-svg .map-land-patches,
+.map-svg .map-land-patches path {
+  display: none;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills path[data-pref] {
+  fill: var(--map-land, #76c85a) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="HOKKAIDO"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="HOKKAIDO"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="HOKKAIDO"] {
+  fill: var(--map-hokkaido) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="TOHOKU"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="TOHOKU"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="TOHOKU"] {
+  fill: var(--map-tohoku) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KANTO"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KANTO"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="KANTO"] {
+  fill: var(--map-kanto) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="CHUBU"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="CHUBU"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="CHUBU"] {
+  fill: var(--map-chubu) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KINKI"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KINKI"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="KINKI"] {
+  fill: var(--map-kinki) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="CHUGOKU"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="CHUGOKU"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="CHUGOKU"] {
+  fill: var(--map-chugoku) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="SHIKOKU"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="SHIKOKU"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="SHIKOKU"] {
+  fill: var(--map-shikoku) !important;
+}
+
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KYUSHU"],
+.led-screen[data-region="national"] .map-svg .map-fills [data-region="KYUSHU"] path,
+.led-screen[data-region="national"] .map-svg .map-fills-cover [data-region="KYUSHU"] {
+  fill: var(--map-kyushu) !important;
+}
+
+.map-svg .map-fills.map-dim {
+  fill: var(--map-neighbor, #b4b8bf);
+}
+
+.map-svg .map-borders,
+.map-svg .map-borders-coast,
+.map-svg .map-fills-cover {
+  display: none !important;
+}
+
+.map-svg .map-borders-inner path {
+  fill: none !important;
+  stroke: #ffffff !important;
+  stroke-width: 4.8px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 蝨ｰ譁ｹ縺ｯ蝪励ｊ繝代せ蛛ｴ縺ｧ逵悟｢・ｒ謠上￥縺溘ａ縲∝挨繝ｬ繧､繝､縺ｮ逵悟｢・・蜃ｺ縺輔↑縺・*/
+.led-screen:not([data-region="national"]) .map-svg .map-borders-inner {
+  display: none !important;
+}
+
+.map-svg .map-borders-inner.map-dim {
+  display: none !important;
+}
+
+.map-svg .map-fills.map-focus {
+  fill: var(--map-land);
+}
+
+.map-svg .map-okinawa-inset,
+.map-okinawa-overlay .map-okinawa-inset {
+  fill: var(--map-okinawa);
+}
+
+.map-okinawa-overlay .map-okinawa-inset > rect {
+  fill: #c8ebff;
+  stroke: none;
+}
+
+.led-screen[data-region="national"] .map-okinawa-dock {
+  background: #c8ebff;
+  border: 2px solid var(--bg-header);
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+.map-okinawa-dock {
+  position: absolute;
+  left: var(--oki-x, 22%);
+  top: var(--oki-y, 28%);
+  width: calc(22% * var(--oki-scale, 1));
+  aspect-ratio: 20 / 22;
+  height: auto;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  pointer-events: auto;
+  cursor: grab;
+  overflow: visible;
+  background: var(--bg-sea);
+}
+
+.map-okinawa-overlay text {
+  display: none;
+}
+
+.map-okinawa-dock.is-dragging {
+  cursor: grabbing;
+}
+
+.map-okinawa-overlay {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+.map-svg text {
+  font-family: var(--font-main);
+  font-weight: 800;
+}
+
+.map-pins,
+.map-leaders,
+.map-cards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-cards {
+  z-index: 5;
+}
+
+html.is-edit .map-cards {
+  z-index: 10;
+  pointer-events: auto;
+}
+
+html.is-edit .city-card {
+  cursor: grab;
+}
+
+html.is-edit .city-card.is-dragging {
+  cursor: grabbing;
+  z-index: 20;
+}
+
+.map-pins {
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.map-leaders {
+  z-index: 2;
+}
+
+.map-pin {
+  fill: #e31b23;
+  stroke: #fff;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map-okinawa-overlay .map-pin {
+  fill: #e31b23;
+  stroke: #fff;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.leader-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.leader-line line,
+.leader-line polyline {
+  fill: none;
+  stroke: #073b68;
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+html.is-edit .city-card {
+  outline: 1px dashed #3d7eff;
+  outline-offset: 2px;
+  cursor: grab;
+}
+
+html.is-edit .city-card.is-dragging {
+  outline: 2px solid #3d7eff;
+  z-index: 9;
+}
+
+.city-card {
+  position: absolute;
+  width: var(--card-box-w);
+  height: var(--card-box-h);
+  min-width: var(--card-box-w);
+  max-width: var(--card-box-w);
+  min-height: var(--card-box-h);
+  max-height: var(--card-box-h);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) scale(var(--card-scale, 1));
+  transform-origin: center center;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  /* color-mix 非対応の公開プレーヤーでは宣言ごと無効になり背景が消える */
+  background: rgba(255, 255, 255, 0.88);
+  border: none;
+  border-radius: var(--box-radius);
+  padding: var(--card-pad-y, 4px) var(--card-pad-x, 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--card-gap, 4px);
+  line-height: 1.05;
+  box-shadow: 0 1px 2px rgba(8, 28, 64, 0.12);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.city-card:not(.is-pop) .city-card-name,
+.city-card:not(.is-pop) .city-card-row {
+  overflow: visible;
+}
+
+.city-card.is-dragging {
+  cursor: grabbing;
+  z-index: 8;
+}
+
+.city-card.is-locked {
+  box-shadow: 0 1px 2px rgba(8, 28, 64, 0.12);
+}
+
+.city-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--card-meta-gap, 2px);
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.city-card-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.15em;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.city-card-name {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: min(var(--font-city), calc((var(--card-box-w) - 8px) / var(--name-chars, 3.2)));
+  font-weight: 900;
+  color: var(--text-primary);
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  position: relative;
+  z-index: 2;
+}
+
+.city-card-temps {
+  font-family: var(--font-main);
+  font-size: var(--font-temp);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1em;
+  gap: 0.04em;
+  overflow: visible;
+  line-height: 1.05;
+  box-sizing: border-box;
+}
+
+.temp-max { color: var(--temp-max); }
+.temp-min { color: var(--temp-min); }
+.temp-slash { color: #7aa0b8; font-size: 0.78em; }
+
+.city-card-temps b,
+.forecast-temps b {
+  font-weight: inherit;
+}
+
+.city-card-pop {
+  font-family: var(--font-number);
+  font-size: var(--font-pop);
+  font-weight: 800;
+  color: var(--pop-color);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.city-card-temps small {
+  font-size: 0.55em;
+  margin-left: 0.02em;
+}
+
+.city-card:not(.is-pop) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) max-content max-content;
+  gap: 1px;
+  justify-content: center;
+  align-items: stretch;
+  justify-items: center;
+}
+
+.city-card-icon-stack {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.city-card-icon-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  background: var(--bg-card, #ffffff);
+  opacity: 1;
+  border: none;
+  border-radius: var(--box-radius);
+  box-shadow: none;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.city-card .city-card-icon-stack .wx-icon {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.city-card .city-card-icon-stack .wx-icon svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.city-card.is-pop .city-card-icon-stack {
+  display: none;
+}
+
+.wx-icon {
+  width: calc(var(--icon-card) * 1.5);
+  height: var(--icon-card);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.wx-icon svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+  overflow: hidden;
+}
+
+.city-card.is-pop {
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: var(--card-gap, 4px);
+  padding: var(--card-pad-y, 4px) var(--card-pad-x, 6px);
+}
+
+.city-card-pops {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: nowrap;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+  font-family: var(--font-number);
+  line-height: 1;
+  overflow: hidden;
+  border-radius: calc(var(--box-radius) * 0.85);
+}
+
+.pop-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12em;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--card-pad-y, 4px) var(--card-pad-x, 6px);
+}
+
+.pop-slot i {
+  display: none;
+}
+
+.pop-slot b {
+  font-size: var(--font-pop-lg);
+  font-weight: 800;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+}
+
+.pop-slot.is-morning {
+  background: #5aa6e8;
+}
+
+.pop-slot.is-noon {
+  background: #3d7ec4;
+}
+
+.pop-slot.is-night {
+  background: #255a9a;
+}
+
+/* 髯肴ｰｴ遒ｺ邇・さ繝ｳ繝・Φ繝・ｰら畑・壽悃繝ｻ譏ｼ繝ｻ螟懊・蜃｡萓九・繝・け繧ｹ・亥慍蜷阪き繝ｼ繝峨〒縺ｯ縺ｪ縺・ｼ・*/
+.precip-tod-legend[hidden] {
+  display: none !important;
+}
+
+.led-screen:not([data-content="today_precip"]):not([data-content="tomorrow_precip"]) .precip-tod-legend {
+  display: none !important;
+}
+
+.precip-tod-legend {
+  position: absolute;
+  left: 86%;
+  top: 68%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--precip-legend-gap, 6px);
+  padding: 0.35em 0.45em 0.4em;
+  background: #ffffff;
+  border-radius: var(--box-radius, 8px);
+  box-shadow: 0 1px 2px rgba(8, 28, 64, 0.12);
+  pointer-events: none;
+  line-height: 1;
+}
+
+html.is-edit .precip-tod-legend.is-editable {
+  pointer-events: auto;
+  cursor: grab;
+  outline: 1px dashed #3d7eff;
+  outline-offset: 2px;
+}
+
+html.is-edit .precip-tod-legend.is-dragging {
+  cursor: grabbing;
+  outline: 2px solid #3d7eff;
+  z-index: 9;
+}
+
+.precip-tod-legend-title {
+  font-family: var(--font-main);
+  font-size: var(--precip-legend-title, 12px);
+  font-weight: 800;
+  color: #1a3350;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.precip-tod-legend-row {
+  display: flex;
+  align-items: center;
+  gap: var(--precip-legend-gap, 6px);
+}
+
+.precip-tod-legend-box {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--precip-legend-radius, 4px);
+  min-width: var(--precip-legend-min-w, 40px);
+  width: var(--precip-legend-min-w, 40px);
+  box-shadow: 0 1px 2px rgba(8, 28, 64, 0.18);
+}
+
+.precip-tod-legend-box > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--precip-legend-pad-y, 3px) var(--precip-legend-pad-x, 6px);
+  font-family: var(--font-main);
+  font-size: var(--precip-legend-label, 11px);
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.precip-tod-legend-box > .is-morning {
+  background: #5aa6e8;
+}
+
+.precip-tod-legend-box > .is-noon {
+  background: #3d7ec4;
+}
+
+.precip-tod-legend-box > .is-night {
+  background: #255a9a;
+}
+
+.pop-unit {
+  font-size: 0.55em;
+  margin-left: 0.04em;
+  color: #ffffff;
+}
+
+.city-card.is-pop .pop-slot.is-pop-low b,
+.city-card.is-pop .pop-slot.is-pop-mid b,
+.city-card.is-pop .pop-slot.is-pop-high b,
+.city-card.is-pop .pop-slot b {
+  color: #ffffff;
+}
+
+/* 横・週間: 季節背景（1920x1080） */
+#led-screen:not([data-shape="portrait"])[data-content="weekly_weather"],
+#led-screen:not([data-shape="portrait"])[data-content="weekly_precip"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_weather"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_precip"] {
+  background: var(--season-bg, #fff6ea) url("../img/seasons/autumn-1920x1080.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="spring"],
+#led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="spring"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="spring"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="spring"] {
+  background: #fff0f4 url("../img/seasons/spring-1920x1080.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="summer"],
+#led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="summer"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="summer"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="summer"] {
+  background: #e8f6ff url("../img/seasons/summer-1920x1080.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="autumn"],
+#led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="autumn"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="autumn"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="autumn"] {
+  background: #fff6ea url("../img/seasons/autumn-1920x1080.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="winter"],
+#led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="winter"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_weather"][data-season="winter"],
+.led-screen:not([data-shape="portrait"])[data-content="weekly_precip"][data-season="winter"] {
+  background: #eef4ff url("../img/seasons/winter-1920x1080.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+/* 縦・週間: 季節背景（1080x1920。パスは CSS 相対で固定） */
+#led-screen[data-shape="portrait"][data-content="weekly_weather"],
+#led-screen[data-shape="portrait"][data-content="weekly_precip"],
+.led-screen[data-shape="portrait"][data-content="weekly_weather"],
+.led-screen[data-shape="portrait"][data-content="weekly_precip"] {
+  background: var(--season-bg, #fff6ea) url("../img/seasons/autumn-1080x1920.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="spring"],
+#led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="spring"],
+.led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="spring"],
+.led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="spring"] {
+  background: #fff0f4 url("../img/seasons/spring-1080x1920.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="summer"],
+#led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="summer"],
+.led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="summer"],
+.led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="summer"] {
+  background: #e8f6ff url("../img/seasons/summer-1080x1920.png?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="autumn"],
+#led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="autumn"],
+.led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="autumn"],
+.led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="autumn"] {
+  background: #fff6ea url("../img/seasons/autumn-1080x1920.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+#led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="winter"],
+#led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="winter"],
+.led-screen[data-shape="portrait"][data-content="weekly_weather"][data-season="winter"],
+.led-screen[data-shape="portrait"][data-content="weekly_precip"][data-season="winter"] {
+  background: #eef4ff url("../img/seasons/winter-1080x1920.jpg?v=pref560") no-repeat center / 100% 100%;
+}
+
+.led-screen[data-shape="portrait"][data-content="weekly_weather"] .forecast-table,
+.led-screen[data-shape="portrait"][data-content="weekly_precip"] .forecast-table {
+  bottom: calc(var(--footer-height) + 12px);
+}
+
+.led-screen[data-content="weekly_weather"] .led-header,
+.led-screen[data-content="weekly_precip"] .led-header {
+  z-index: 8;
+}
+
+.led-screen[data-content="weekly_weather"] .led-title-stack,
+.led-screen[data-content="weekly_precip"] .led-title-stack {
+  position: relative;
+  z-index: 9;
+}
+
+.led-screen[data-content="weekly_weather"] .map-stage,
+.led-screen[data-content="weekly_precip"] .map-stage {
+  background: transparent;
+}
+
+.led-screen[data-content="weekly_weather"] .map-fit,
+.led-screen[data-content="weekly_precip"] .map-fit {
+  display: none !important;
+}
+
+.led-screen:not([data-content="weekly_weather"]):not([data-content="weekly_precip"]) .player-table-panel,
+.led-screen:not([data-content="weekly_weather"]):not([data-content="weekly_precip"]) .forecast-table {
+  display: none !important;
+}
+
+.map-fit[hidden],
+.map-cards[data-player-content][hidden],
+.player-table-panel[hidden],
+.player-table-page[hidden] {
+  display: none !important;
+}
+
+.player-table-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.forecast-table {
+  --forecast-line: #5f9ec8;
+  --forecast-head: #fff3b2;
+  --forecast-city-bg: #cfe6f5;
+  --forecast-cell-bg: rgba(255, 255, 255, 0.94);
+  position: absolute;
+  left: var(--footer-gap);
+  right: var(--footer-gap);
+  top: calc(
+    var(--footer-gap)
+    + (var(--header-title-height) + var(--header-height) + clamp(4px, calc(var(--header-height) * 0.18), 10px))
+      * var(--weekly-title-scale, 1.3)
+    + 20px
+  );
+  bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  z-index: 3;
+  padding: 0;
+  background: transparent;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* 縦・7行: 最下段（津）がフッターに隠れないよう下余白を増やす */
+.led-screen[data-shape="portrait"] .forecast-table {
+  bottom: 56px;
+}
+
+/* セル基準トークン（JS の applyTableLayout）で列・行・文字を統一 */
+.forecast-grid {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  align-content: stretch;
+  display: grid;
+  grid-template-columns: var(--city-col-width, 14%) repeat(7, minmax(0, 1fr));
+  grid-template-rows: var(--day-head-height, 1.6em) repeat(var(--forecast-rows, 5), minmax(0, 1fr));
+  row-gap: var(--forecast-gap, 3px);
+  column-gap: var(--forecast-col-gap, var(--forecast-gap, 3px));
+  padding: var(--forecast-gap, 3px);
+  background: var(--forecast-line);
+  border-radius: var(--forecast-radius, 10px);
+  box-sizing: border-box;
+}
+
+.forecast-day-h,
+.forecast-city,
+.forecast-city-h,
+.forecast-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 900;
+  color: var(--text-primary);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.forecast-city-h {
+  padding: 0;
+  background: var(--bg-sea);
+  white-space: normal;
+  border-radius: calc(var(--forecast-radius, 10px) - var(--forecast-gap, 2px)) 0 0 0;
+}
+
+.forecast-day-h {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  background: var(--forecast-head);
+  line-height: 1;
+  font-size: var(--font-week-day, var(--font-week));
+  font-family: var(--font-number);
+  letter-spacing: -0.02em;
+}
+
+/* 縦URLのみ：日付と曜日を上下に分離 */
+.led-screen[data-shape="portrait"] .forecast-day-h {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
+  padding: 0.08em 0.04em;
+  letter-spacing: -0.04em;
+  white-space: normal;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.forecast-day-w {
+  font-size: 0.78em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.led-screen[data-shape="portrait"] .forecast-day-num,
+.led-screen[data-shape="portrait"] .forecast-day-w {
+  display: block;
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.led-screen[data-shape="portrait"] .forecast-day-w {
+  font-size: 0.88em;
+  font-weight: 900;
+  margin-top: 0.02em;
+}
+
+.forecast-grid > .forecast-day-h:nth-child(8) {
+  border-radius: 0 calc(var(--forecast-radius, 10px) - var(--forecast-gap, 2px)) 0 0;
+}
+
+.forecast-grid > .forecast-city:nth-last-child(8) {
+  border-radius: 0 0 0 calc(var(--forecast-radius, 10px) - var(--forecast-gap, 2px));
+}
+
+.forecast-grid > .forecast-cell:last-child {
+  border-radius: 0 0 calc(var(--forecast-radius, 10px) - var(--forecast-gap, 2px)) 0;
+}
+
+.forecast-day-num {
+  font-family: var(--font-number);
+  font-size: 0.92em;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.led-screen[data-shape="portrait"] .forecast-day-num {
+  font-size: 1em;
+  letter-spacing: -0.04em;
+}
+
+.forecast-city {
+  font-family: var(--font-main);
+  font-size: var(--font-week-city, var(--font-city));
+  font-weight: 900;
+  letter-spacing: 0;
+  padding: 0 var(--week-pad-x, 0.2em);
+  background: var(--forecast-city-bg);
+  color: var(--text-primary);
+}
+
+.led-screen[data-shape="portrait"] .forecast-city {
+  letter-spacing: -0.06em;
+  padding: 0 var(--week-city-pad-x, var(--week-pad-x, 0.2em));
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-overflow: clip;
+}
+
+.forecast-day-h.is-sunday,
+.forecast-day-h.is-holiday {
+  color: #e62919;
+}
+
+.forecast-day-h.is-saturday {
+  color: #0b6fbf;
+}
+
+.forecast-cell.is-today {
+  background: rgba(238, 246, 255, 0.96);
+}
+
+.forecast-cell {
+  flex-direction: column;
+  padding: var(--week-pad-y, 0.08em) var(--week-pad-x, 0.08em);
+  background: var(--forecast-cell-bg);
+}
+
+.forecast-cell.is-weather {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--week-temp-row, 1.5em);
+  align-items: stretch;
+  justify-items: center;
+  gap: 0;
+  padding: 2px 2px 3px;
+  overflow: hidden;
+}
+
+.week-icon-slot {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.forecast-grid .forecast-cell.is-weather .wx-icon {
+  box-sizing: border-box;
+  width: auto;
+  height: 98%;
+  max-width: 100%;
+  max-height: 98%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  aspect-ratio: 90 / 60;
+}
+
+.forecast-grid .forecast-cell.is-weather .wx-icon svg,
+.forecast-grid .forecast-cell.is-weather svg.jma-icon {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.forecast-table[data-rows="5"] .forecast-cell.is-weather .wx-icon,
+.forecast-table[data-rows="6"] .forecast-cell.is-weather .wx-icon,
+.forecast-table[data-rows="7"] .forecast-cell.is-weather .wx-icon {
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* 近畿一括（6〜7行）: 行間の空きを抑えてアイコンと気温を寄せる */
+.forecast-table[data-rows="6"] .forecast-cell.is-weather,
+.forecast-table[data-rows="7"] .forecast-cell.is-weather {
+  grid-template-rows: minmax(0, 1.15fr) var(--week-temp-row, 1.4em);
+  gap: 1px;
+  padding: 1px 2px 2px;
+}
+
+.forecast-cell.is-weather .forecast-temps {
+  flex: 0 0 var(--week-temp-row, 1.5em);
+  height: var(--week-temp-row, 1.5em);
+  line-height: 1.15;
+  font-size: var(--font-week-temp, var(--font-temp));
+  max-width: 100%;
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+
+.forecast-temps {
+  font-family: var(--font-main);
+  font-size: var(--font-week-temp, var(--font-temp));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.02em;
+  max-width: 100%;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.led-screen[data-shape="portrait"] .forecast-temps {
+  letter-spacing: -0.08em;
+  gap: 0;
+  overflow: hidden;
+}
+
+.forecast-temps .temp-max {
+  color: var(--temp-max);
+}
+
+.forecast-temps .temp-min {
+  color: var(--temp-min);
+}
+
+.forecast-temps .temp-slash {
+  color: #7aa0b8;
+  font-weight: 700;
+}
+
+.forecast-cell.is-pop {
+  font-family: var(--font-number);
+  color: var(--pop-color);
+}
+
+.forecast-cell.is-pop-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28em;
+  padding: 0.08em 0.2em;
+  color: var(--text-primary);
+  box-sizing: border-box;
+  white-space: normal;
+  overflow: hidden;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.4em;
+  width: max-content;
+  max-width: 100%;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-label {
+  font-family: var(--font-main);
+  font-size: var(--font-week-label, 12px);
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: normal;
+  text-align: center;
+  position: static;
+  transform: none;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-label.is-pop-chance {
+  color: #0b6fbf;
+  line-height: 1.12;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-label.is-humidity {
+  color: #1a7a6a;
+  white-space: nowrap;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.04em;
+  font-size: var(--font-week-value, 18px);
+  min-width: 2.4em;
+  color: #123b5c;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  position: static;
+  transform: none;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-value.is-pop-chance {
+  border-bottom: 1px dotted #9bb8cc;
+  padding-bottom: 0.04em;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-value b {
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 1;
+  color: #123b5c;
+}
+
+.forecast-cell.is-pop-metrics .pop-metric-value small {
+  font-size: var(--font-week-unit, 0.48em);
+  font-weight: 800;
+  line-height: 1;
+  align-self: flex-end;
+  margin-bottom: 0.06em;
+  color: #3d6b8c;
+  flex: 0 0 auto;
+}
+
+.pop-label-short { display: none; }
+
+/* 縦・7列: ラベルと「100%」までをセル内に収める */
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics {
+  container-type: inline-size;
+  gap: 0;
+  padding: 4px 2px;
+  justify-content: space-evenly;
+  overflow: hidden;
+}
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  column-gap: 0;
+}
+.led-screen[data-shape="portrait"] .pop-label-full { display: none; }
+.led-screen[data-shape="portrait"] .pop-label-short { display: inline; }
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric-label {
+  font-size: min(26px, 24cqw);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric-value {
+  font-size: min(46px, 42cqw);
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  justify-content: center;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric-value small {
+  font-size: 0.45em;
+  margin-bottom: 0.08em;
+}
+.led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric-value.is-pop-chance {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.forecast-city.is-empty,
+.forecast-cell.is-empty {
+  background: color-mix(in srgb, var(--forecast-cell-bg) 55%, transparent);
+  pointer-events: none;
+}
+
+.forecast-cell.is-pop:not(.is-pop-metrics) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.04em;
+}
+
+.forecast-cell.is-pop:not(.is-pop-metrics) b {
+  font-size: var(--font-week-value, var(--font-pop-lg));
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+.forecast-cell.is-pop:not(.is-pop-metrics) small {
+  font-size: var(--font-week-unit, 0.55em);
+  line-height: 1;
+  align-self: flex-end;
+  margin-bottom: 0.12em;
+}
+
+.forecast-cell.is-pop-split {
+  flex-direction: column;
+  gap: 0.04em;
+}
+
+.forecast-cell.is-pop-split .pop-half {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+  min-height: 0;
+}
+
+.forecast-cell.is-pop-split .pop-half.is-am {
+  border-bottom: 1px dotted #9bb8cc;
+}
+
+.forecast-cell.is-pop-split .pop-half.is-pm {
+  /* noop */
+}
+
+.forecast-cell.is-pop-split b {
+  font-size: var(--font-week-value, var(--font-pop-lg));
+}
+
+.forecast-cell.is-pop-low,
+.pop-half.is-pop-low { color: #3d6b8c; }
+.forecast-cell.is-pop-mid,
+.pop-half.is-pop-mid { color: #0b6fbf; }
+.forecast-cell.is-pop-high,
+.pop-half.is-pop-high { color: #0a4ea8; }
+
+.led-screen[data-density="minimal"] .city-card-pop,
+.led-screen[data-density="compact"] .city-card-pop {
+  display: none;
+}
+
+.led-screen[data-size="tiny"] .map-attribution {
+  display: none;
+}
+
+.week-points {
+  position: absolute;
+  top: var(--footer-gap);
+  right: var(--footer-gap);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  width: max-content;
+  max-width: min(46%, calc(100% - 11em));
+  min-height: 0;
+  max-height: calc(var(--header-title-height) + var(--header-height) + 4px);
+  margin: 0;
+  padding: 0.12em 0.55em 0.12em 0.12em;
+  background: #ffffff;
+  border-radius: calc(var(--box-radius) * 1.6);
+  box-shadow: 0 4px 14px rgba(10, 47, 122, 0.18), 0 1px 4px rgba(10, 47, 122, 0.1);
+  color: var(--text-primary);
+  box-sizing: border-box;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.week-points-badge {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.35em 0.55em;
+  background: #0a2f7a;
+  color: #ffffff;
+  border-radius: calc(var(--box-radius) * 1.2);
+  font-size: calc(var(--font-week) * 0.9);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.week-points-list {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-points-item {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.45em;
+  padding: 0 0.95em;
+  border-left: 1px solid color-mix(in srgb, #0a2f7a 18%, transparent);
+}
+
+.week-points-item:first-child {
+  border-left: none;
+  padding-left: 0.3em;
+}
+
+.week-points-icon {
+  width: calc(var(--header-title-height) * 0.48);
+  height: calc(var(--header-title-height) * 0.48);
+  flex: 0 0 auto;
+  display: block;
+}
+
+.week-points-icon img,
+.week-points-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
+
+.week-points-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.08em;
+  min-width: 0;
+  font-size: calc(var(--font-week) * 0.88);
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.week-points-copy b {
+  font-weight: 900;
+}
+
+.led-screen[data-size="tiny"] .week-points,
+.led-screen[data-density="minimal"] .week-points {
+  display: none;
+}
+
+.led-screen[data-content="today_precip"] .led-title-mark,
+.led-screen[data-content="tomorrow_precip"] .led-title-mark,
+.led-screen[data-content="weekly_precip"] .led-title-mark {
+  color: #0b6fbf;
+}

@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>防災モニタリングシステム（WBGT / 大雨情報）</title>
+<!-- LAYOUT_VER:132 -->
+<script>
+/* Live Preview（Show Preview）: パラメータ無しで index.html を開いたとき LED 固定解像度デモへ */
+(function(){
+ if(location.search) return;
+ var h=location.hostname,p=location.port;
+ if(h!=='127.0.0.1'&&h!=='localhost') return;
+ if(!/\/index\.html$/i.test(location.pathname)&&location.pathname.slice(-1)!=='/') return;
+ if(p&&p!=='3000'&&p!=='3001'&&p!=='3002'&&p!=='3003'&&p!=='3007') return;
+ location.replace('index.html?demo=1&mode=wbgt&fit=0&pitch=P3.47&inch=100&v=132');
+})();
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Noto Sans JP',sans-serif;}
+
+/* ===== サイネージ（LED解像度固定） ===== */
+#signage-root{position:fixed;inset:0;width:100%;height:100%;}
+html.signage:not(.signage-fill) #signage-root{position:relative;inset:auto;overflow:hidden;flex-shrink:0;}
+html.signage-fill,html.signage-fill body{width:100%;height:100%;height:100dvh;}
+html.signage-fill #signage-root{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;height:100dvh!important;overflow:hidden!important;}
+html.signage-preview,html.signage-preview body,
+html.signage-auto-fit,html.signage-auto-fit body{
+  overflow:hidden;width:100%;height:100%;height:100dvh;min-height:100dvh;margin:0;padding:0;
+}
+html.signage-preview body,
+html.signage-auto-fit body{display:flex;align-items:center;justify-content:center;background:#000;}
+html.signage-preview #signage-root,
+html.signage-auto-fit #signage-root{
+  transform:scale(var(--signage-scale,1));transform-origin:center center;flex-shrink:0;
+}
+html.signage-1to1,html.signage-1to1 body{overflow:auto!important;height:auto!important;min-height:100%;}
+html.signage-1to1 body{display:flex;align-items:flex-start;justify-content:center;padding:16px;background:#111;min-width:100%;}
+html.signage-1to1 #signage-root{box-shadow:0 0 0 2px #333;flex-shrink:0;}
+html.signage .board{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;}
+html.signage .wbgt-body{padding:0;}
+html.signage .wbgt-bar{margin:0;}
+html.signage #gear,html.signage #demo{display:none!important;}
+html.signage.embed #tune-launcher{display:none!important;}
+html.signage #signage-credit{position:absolute;}
+
+/* サイネージ: vw/vh はブラウザ全体を参照するため、LEDキャンバス(px)基準で固定 */
+/* P3.47·75インチ（432×288）基準の比率 → 実キャンバス(--signage-w/h)で全解像度を比例スケール */
+/* P3.47·75インチ（432×288）基準 · アスペクト比自動補正: min(幅基準, 高さ基準) */
+html.signage{
+  --sg-h-ratio:calc(var(--signage-h) / 288px);
+  --sg-w-ratio:calc(var(--signage-w) / 432px);
+  --sg-fit:min(var(--sg-w-ratio), var(--sg-h-ratio));
+  --sg-ar-k:1;
+  --sg-hdr-t:calc(min(calc(var(--signage-w) * 0.036), calc(var(--signage-h) * 0.054)) * var(--sg-ar-k));
+  --sg-hdr-d:calc(min(calc(var(--signage-w) * 0.028), calc(var(--signage-h) * 0.042)) * var(--sg-ar-k));
+  --sg-hdr-c:calc(min(calc(var(--signage-w) * 0.061), calc(var(--signage-h) * 0.092)) * var(--sg-ar-k));
+  --sg-name:calc(min(calc(var(--signage-w) * 0.14), calc(var(--signage-h) * 0.17)) * var(--sg-ar-k));
+  --sg-msg:calc(var(--sg-name) * 0.36);
+  --sg-card-lbl:min(calc(var(--signage-w) * 0.030), calc(var(--signage-h) * 0.045));
+  --sg-card-ic:min(calc(var(--signage-w) * 0.038), calc(var(--signage-h) * 0.057));
+  --sg-card-v:min(calc(var(--signage-w) * 0.050), calc(var(--signage-h) * 0.075));
+  --sg-card-u:min(calc(var(--signage-w) * 0.025), calc(var(--signage-h) * 0.038));
+  --sg-badge:min(calc(var(--signage-w) * 0.031), calc(var(--signage-h) * 0.047));
+  --sg-card-loupe:1.26;
+  --sg-card-font-k:1;
+  --sg-bar-h:calc(var(--signage-h) * 30 / 288);
+  --sg-wbar-n:min(calc(var(--signage-w) * 0.043), calc(var(--signage-h) * 0.0645));
+  --sg-wbar-rg:min(calc(var(--signage-w) * 0.032), calc(var(--signage-h) * 0.048));
+  --sg-wbar-rg-mt:calc(var(--sg-wbar-n) * 0.08);
+  --sg-bar-pad-y:10px;
+  --sg-wbar-tri-w:calc(var(--signage-w) * 0.030);
+  --sg-wbar-tri-h:calc(var(--signage-h) * 0.030);
+  --sg-wbar-tri-clear:calc(var(--signage-h) * 0.008);
+}
+html.signage[data-tier="xs"]{
+  --sg-bar-h:calc(var(--signage-h) * 30 / 288);
+  --sg-card-loupe:1.18;
+}
+html.signage[data-tier="sm"]{
+  --sg-bar-h:calc(var(--signage-h) * 36 / 288);
+  --sg-card-loupe:1.22;
+}
+html.signage[data-tier="md"]{
+  --sg-bar-h:calc(var(--signage-h) * 40 / 288);
+  --sg-card-loupe:1.26;
+}
+html.signage[data-tier="lg"]{
+  --sg-bar-h:calc(var(--signage-h) * 40 / 288);
+  --sg-card-loupe:1.26;
+}
+html.signage[data-tier="xl"]{
+  --sg-bar-h:calc(var(--signage-h) * 40 / 288);
+  --sg-card-loupe:1.24;
+  --sg-card-lbl:min(calc(var(--signage-w) * 0.032), calc(var(--signage-h) * 0.048));
+  --sg-card-v:min(calc(var(--signage-w) * 0.058), calc(var(--signage-h) * 0.086));
+  --sg-card-u:min(calc(var(--signage-w) * 0.027), calc(var(--signage-h) * 0.040));
+  --sg-badge:min(calc(var(--signage-w) * 0.033), calc(var(--signage-h) * 0.049));
+}
+html.signage .wbgt-hdr{min-height:12%!important;padding:calc(var(--signage-h) * 0.018) calc(var(--signage-w) * 0.022)!important;position:relative;z-index:1;}
+html.signage .wbgt-hdr .t{font-size:var(--sg-hdr-t)!important;font-weight:900!important;line-height:1.15;max-width:62%;}
+html.signage-fill .wbgt-hdr .t{max-width:78%!important;}
+html.signage .wbgt-hdr .t-l1{white-space:normal;word-break:keep-all;}
+html.signage .wbgt-hdr .d{font-size:var(--sg-hdr-d)!important;font-weight:800!important;}
+html.signage .wbgt-hdr .c{font-size:var(--sg-hdr-c)!important;font-weight:900!important;}
+html.signage .wbgt-body{
+  display:grid!important;
+  grid-template-rows:minmax(0,50fr) minmax(0,23fr) auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+  position:relative;
+  z-index:2;
+  --status-name-size:var(--sg-name);
+  --status-msg-size:var(--sg-msg);
+  --sg-status-fit-k:1;
+  --sg-status-top-budget:calc(var(--signage-h) * 0.88 * 50 / 78 * 0.84);
+  --sg-status-name-vmax:calc(var(--sg-status-top-budget) / 1.38);
+}
+html.signage .wbgt-top{
+  padding:calc(var(--signage-h) * 0.01) calc(var(--signage-w) * 0.022) 0!important;
+  overflow:visible;position:relative!important;justify-content:center!important;
+  min-height:0!important;flex:none!important;z-index:20!important;
+}
+html.signage .wbgt-top .left{
+  text-align:center!important;width:100%;
+  padding-left:calc(var(--signage-w) * 0.022)!important;
+  padding-right:var(--face-text-pad)!important;box-sizing:border-box;align-self:center;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  container-type:inline-size;position:relative!important;z-index:1!important;
+}
+html.signage .wbgt-name{
+  font-weight:900!important;
+  text-align:center!important;width:100%;white-space:nowrap!important;
+}
+html.signage .wbgt-msg{
+  font-weight:700!important;
+  text-align:center!important;width:100%;white-space:nowrap!important;
+}
+html.signage .wbgt-face{
+  position:absolute!important;right:var(--face-right)!important;top:var(--face-top)!important;
+  transform:translateY(-50%)!important;
+  width:var(--face-w)!important;
+  min-width:min(var(--face-w), calc(var(--signage-h) * 0.28))!important;
+  max-width:min(46%, calc(var(--signage-h) * 0.52), calc(var(--face-w)))!important;
+  padding-right:0!important;
+  z-index:40!important;
+  isolation:isolate;
+}
+html.signage .wbgt-face img{
+  /* face-img-scale は width で適用（keyframes の translate/rotate と競合しない） */
+  position:relative!important;
+  z-index:30!important;
+  width:calc(100% * var(--face-img-scale, 1))!important;
+  transform-origin:center center!important;
+}
+/* ほぼ安全(safe.png 絵柄≈199px / 注意≈187px): 注意と同じ見え方に → 187/199≒0.94 */
+html.signage .wbgt-body.wbgt-lv0{--face-img-scale:0.94;}
+.wbgt-body.wbgt-lv0{--face-img-scale:0.94;}
+.wbgt-body.wbgt-lv0 .wbgt-face img{width:calc(100% * var(--face-img-scale, 0.94));}
+
+html.signage .wbgt-cards{
+  gap:calc(var(--signage-w) * 0.008)!important;
+  margin:0 calc(var(--signage-w) * 0.02) calc(var(--sg-wbar-tri-h) + var(--sg-wbar-tri-clear))!important;
+  align-self:stretch;min-height:0!important;flex:none!important;
+  overflow:clip!important;
+}
+html.signage .wcard{
+  border-radius:var(--card-r)!important;
+  padding:calc(var(--signage-h) * 0.012) calc(var(--signage-w) * 0.010) calc(var(--signage-h) * 0.010)!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  gap:0!important;overflow:hidden!important;position:relative!important;
+  container-type:size;
+}
+/* ルーペ: 拡大後ちょうどカード内に収まる（はみ出し防止） */
+html.signage .wcard-in{
+  --sg-card-loupe-eff:var(--sg-card-loupe);
+  display:grid!important;
+  grid-template-rows:minmax(0,40fr) minmax(0,60fr)!important;
+  row-gap:calc(var(--signage-h) * 0.008)!important;
+  align-content:stretch!important;justify-items:center!important;
+  width:calc(100% / var(--sg-card-loupe-eff))!important;
+  height:calc(100% / var(--sg-card-loupe-eff))!important;
+  transform:scale(var(--sg-card-loupe-eff))!important;
+  transform-origin:top center!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+}
+html.signage .wcard .lbl,
+html.signage .wbgt-badge{
+  grid-row:1;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;max-width:100%!important;
+  height:auto!important;min-height:0!important;max-height:100%!important;
+  margin:0!important;padding:0 calc(var(--signage-w) * 0.006)!important;
+  box-sizing:border-box!important;overflow:hidden!important;
+  position:relative!important;z-index:1!important;
+  align-self:stretch!important;
+}
+html.signage .wcard .val{
+  grid-row:2;
+  display:flex!important;justify-content:center!important;align-items:baseline!important;
+  width:100%!important;max-width:100%!important;min-height:0!important;max-height:100%!important;
+  margin:0!important;padding:0 calc(var(--signage-w) * 0.004)!important;
+  align-self:center!important;overflow:hidden!important;box-sizing:border-box!important;
+  position:relative!important;z-index:1!important;
+}
+html.signage .wcard .lbl{
+  gap:0.16em!important;
+  /* cqh はカード全体基準 → ラベル行(≈40%)に収めるため上限を抑える */
+  font-size:min(calc(var(--sg-card-lbl) * 1.32 * var(--sg-card-font-k)), 26cqh, calc(96cqw / 5.8))!important;font-weight:700!important;
+  white-space:nowrap!important;line-height:1.05!important;
+}
+html.signage .wcard .ic{font-size:min(calc(var(--sg-card-ic) * 1.18 * var(--sg-card-font-k)), 1.05em, 22cqh)!important;line-height:1!important;flex-shrink:0!important;}
+html.signage .wcard .ic:not(.ic-thermo):not(.ic-humid):not(.ic-time){
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:1.05em!important;min-height:1.05em!important;
+}
+html.signage .wcard .ic-thermo{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex-shrink:0!important;margin-right:0.06em!important;
+  position:relative!important;z-index:10!important;overflow:visible!important;
+  padding-top:0.04em!important;
+}
+html.signage .wcard .ic-thermo svg{
+  height:1.0em!important;width:0.72em!important;display:block!important;
+  transform:rotate(-8deg) translateY(0.08em)!important;transform-origin:50% 90%!important;
+  position:relative!important;z-index:10!important;
+}
+html.signage .wcard .ic-humid,
+html.signage .wcard .ic-time{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex-shrink:0!important;margin-right:0.06em!important;
+  position:relative!important;z-index:10!important;overflow:visible!important;
+}
+html.signage .wcard:has(.ic-humid) .lbl,
+html.signage .wcard:has(.ic-time) .lbl{overflow:visible!important;z-index:2!important;}
+html.signage .wcard:has(.ic-thermo) .lbl{
+  overflow:visible!important;z-index:2!important;
+  align-items:center!important;padding-top:0!important;
+}
+html.signage .wcard .v{
+  font-size:min(calc(var(--sg-card-v) * 1.16 * var(--sg-card-font-k)), 42cqh, calc(96cqw / 4.8))!important;
+  font-weight:900!important;line-height:1!important;max-width:100%!important;
+}
+html.signage .wcard .u{
+  font-size:min(calc(var(--sg-card-u) * 1.10 * var(--sg-card-font-k)), 22cqh)!important;font-weight:700!important;
+}
+html.signage .wbgt-badge{
+  font-size:min(calc(var(--sg-badge) * 1.18 * var(--sg-card-font-k)), 26cqh, calc(96cqw / 4.5))!important;font-weight:900!important;
+  padding:calc(var(--signage-h) * 0.007) calc(var(--signage-w) * 0.014)!important;
+  border-radius:999px!important;white-space:nowrap!important;line-height:1.05!important;
+}
+
+/* 解像度ティア別: カード内 cqh 上限（はみ出し防止 · 収める優先） */
+html.signage[data-tier="xs"] .wcard .lbl{font-size:min(calc(var(--sg-card-lbl) * 1.20 * var(--sg-card-font-k)), 24cqh, calc(96cqw / 5.8))!important;}
+html.signage[data-tier="xs"] .wcard .v{font-size:min(calc(var(--sg-card-v) * 1.04 * var(--sg-card-font-k)), 38cqh, calc(96cqw / 4.8))!important;}
+html.signage[data-tier="xs"] .wcard .u{font-size:min(calc(var(--sg-card-u) * 1.02 * var(--sg-card-font-k)), 18cqh)!important;}
+html.signage[data-tier="xs"] .wbgt-badge{font-size:min(calc(var(--sg-badge) * 1.04 * var(--sg-card-font-k)), 22cqh)!important;padding:calc(var(--signage-h) * 0.006) calc(var(--signage-w) * 0.012)!important;}
+html.signage[data-tier="sm"] .wcard .lbl{font-size:min(calc(var(--sg-card-lbl) * 1.24 * var(--sg-card-font-k)), 25cqh, calc(96cqw / 5.8))!important;}
+html.signage[data-tier="sm"] .wcard .v{font-size:min(calc(var(--sg-card-v) * 1.08 * var(--sg-card-font-k)), 40cqh, calc(96cqw / 4.8))!important;}
+html.signage[data-tier="md"] .wcard .v{font-size:min(calc(var(--sg-card-v) * 1.12 * var(--sg-card-font-k)), 42cqh, calc(96cqw / 4.8))!important;}
+html.signage[data-tier="lg"] .wcard .lbl{font-size:min(calc(var(--sg-card-lbl) * 1.28 * var(--sg-card-font-k)), 27cqh, calc(96cqw / 5.8))!important;}
+html.signage[data-tier="lg"] .wcard .v{font-size:min(calc(var(--sg-card-v) * 1.14 * var(--sg-card-font-k)), 44cqh, calc(96cqw / 4.8))!important;}
+html.signage[data-tier="lg"] .wcard .u{font-size:min(calc(var(--sg-card-u) * 1.08 * var(--sg-card-font-k)), 22cqh)!important;}
+html.signage[data-tier="lg"] .wbgt-badge{font-size:min(calc(var(--sg-badge) * 1.10 * var(--sg-card-font-k)), 26cqh)!important;}
+html.signage[data-tier="xl"] .wcard .lbl{font-size:min(calc(var(--sg-card-lbl) * 1.32 * var(--sg-card-font-k)), 28cqh, calc(96cqw / 5.8))!important;}
+html.signage[data-tier="xl"] .wcard .v{font-size:min(calc(var(--sg-card-v) * 1.18 * var(--sg-card-font-k)), 46cqh, calc(96cqw / 4.6))!important;}
+html.signage[data-tier="xl"] .wcard .u{font-size:min(calc(var(--sg-card-u) * 1.12 * var(--sg-card-font-k)), 24cqh)!important;}
+html.signage[data-tier="xl"] .wbgt-badge{font-size:min(calc(var(--sg-badge) * 1.14 * var(--sg-card-font-k)), 28cqh)!important;}
+
+html.signage .wbgt-body{--card-r:calc(var(--signage-w) * 0.016);--bar-r:calc(var(--signage-w) * 0.028);--bar-h:var(--sg-bar-h);}
+html.signage .wbgt-bar-wrap{
+  padding:calc(var(--sg-wbar-tri-h) + var(--sg-wbar-tri-clear)) calc(var(--signage-w) * 0.022) var(--sg-bar-pad-y)!important;
+  flex:none!important;align-self:stretch;
+  overflow:visible!important;
+  position:relative!important;
+}
+html.signage .wbgt-bar{
+  display:flex!important;gap:0!important;
+  overflow:visible!important;
+  min-height:var(--bar-h)!important;
+  max-width:100%!important;
+  position:relative!important;
+}
+html.signage .wbgt-bar-pointer{
+  position:absolute!important;
+  top:calc(var(--sg-wbar-tri-h) * -1 - var(--sg-wbar-tri-clear))!important;
+  left:var(--wbgt-ptr-pct,50%)!important;
+  transform:translateX(-50%)!important;
+  width:0!important;height:0!important;
+  border-left:var(--sg-wbar-tri-w) solid transparent!important;
+  border-right:var(--sg-wbar-tri-w) solid transparent!important;
+  border-top:var(--sg-wbar-tri-h) solid #111!important;
+  border-bottom:none!important;
+  pointer-events:none!important;
+  z-index:8!important;
+}
+html.signage .wbar.active{padding-top:calc(var(--signage-h) * 0.011)!important;padding-bottom:calc(var(--signage-h) * 0.011)!important;}
+html.signage .wbar{
+  flex:1!important;
+  padding:calc(var(--signage-h) * 0.009) 1px!important;
+  min-width:0;container-type:inline-size;
+  position:relative!important;
+  overflow:visible!important;
+}
+html.signage .wbar[data-idx="0"]{border-radius:var(--card-r) 0 0 var(--card-r)!important;z-index:1;}
+html.signage .wbar[data-idx="4"]{
+  border-radius:var(--card-r) var(--card-r) var(--card-r) var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+  z-index:5;
+  border:none!important;outline:none!important;box-shadow:none!important;
+  overflow:hidden!important;
+}
+html.signage .wbar[data-idx="1"],
+html.signage .wbar[data-idx="2"]{
+  border-radius:var(--card-r) 0 0 var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+  z-index:2;
+}
+html.signage .wbar[data-idx="1"]{overflow:hidden!important;}
+html.signage .wbar[data-idx="2"]{z-index:3;overflow:hidden!important;}
+/* 安全アクティブ時: 右端をクリップし注意の左角丸を露出 */
+html.signage .wbar[data-idx="0"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+/* 注意アクティブ時: 右端をクリップし警戒の左角丸を露出 */
+html.signage .wbar[data-idx="1"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.signage .wbar[data-idx="3"]{
+  border-radius:var(--card-r) 0 0 var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+  z-index:4;
+  overflow:hidden!important;
+}
+/* 警戒アクティブ時: 右端をクリップし厳重警戒の左角丸を露出 */
+html.signage .wbar[data-idx="2"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+/* 厳重警戒アクティブ時: 右端をクリップし危険の左角丸を露出 */
+html.signage .wbar[data-idx="3"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.signage .wbar .n{font-size:min(var(--sg-wbar-n), 19.4cqi)!important;line-height:1.12;font-weight:900!important;white-space:nowrap!important;}
+html.signage .wbar .rg{font-size:min(var(--sg-wbar-rg), 15.75cqi)!important;line-height:1.12;margin-top:var(--sg-wbar-rg-mt)!important;font-weight:700!important;}
+/* 下段バー: 長いラベルは注意基準から少し縮小（被り防止） */
+html.signage .wbar[data-idx="0"] .n,
+html.signage .wbar[data-idx="3"] .n{font-size:min(calc(var(--sg-wbar-n) * 0.78), 16.2cqi)!important;}
+html.signage .wbar[data-idx="4"] .n{font-size:min(var(--sg-wbar-n), 18.5cqi)!important;}
+html.signage .wbar[data-idx="3"] .rg,
+html.signage .wbar[data-idx="4"] .rg{font-size:min(calc(var(--sg-wbar-rg) * 0.92), 14.5cqi)!important;}
+html.signage[data-tier="sm"] .wbar .n,
+html.signage[data-tier="md"] .wbar .n,
+html.signage[data-tier="lg"] .wbar .n{font-size:min(calc(var(--sg-wbar-n) * var(--sg-card-loupe)), 19.4cqi)!important;}
+html.signage[data-tier="sm"] .wbar .rg,
+html.signage[data-tier="md"] .wbar .rg,
+html.signage[data-tier="lg"] .wbar .rg{font-size:min(calc(var(--sg-wbar-rg) * var(--sg-card-loupe)), 15.75cqi)!important;}
+html.signage .wbar.active{z-index:6!important;}
+html.signage .wbgt-foot{display:none!important;height:0!important;}
+
+/* 432×288（P3.47·75インチ / xs）向け */
+html.signage[data-tier="xs"] .wbgt-hdr .t{max-width:58%;}
+
+/* WBGT 5段階: 注意と同一サイズ（98px/23px 基準×高さ比 · 幅不足時も下限を確保） */
+html.signage .wbgt-body{
+  /* 実空き幅を使う（0.50 固定だと顔と被る） */
+  --sg-status-text-w:max(
+    calc(var(--signage-w) * 0.34),
+    calc(var(--signage-w) * 0.934 - var(--face-text-pad))
+  );
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio)), calc(var(--signage-h) * 0.32));
+  --sg-status-name-min:calc(70px * var(--sg-h-ratio));
+  --sg-status-name-max:min(calc(110px * var(--sg-h-ratio)), var(--sg-status-name-vmax));
+  --sg-status-msg-min:calc(17px * var(--sg-h-ratio));
+  --sg-status-msg-max:calc(28px * var(--sg-h-ratio));
+  --sg-status-name-fit:min(
+    var(--sg-status-name-ideal),
+    calc(var(--sg-status-text-w) / 2)
+  );
+  --sg-status-name:clamp(
+    var(--sg-status-name-min),
+    var(--sg-status-name-fit),
+    var(--sg-status-name-max)
+  );
+  --sg-status-msg:clamp(
+    var(--sg-status-msg-min),
+    min(calc(var(--sg-status-name) * 23 / 98), calc(var(--sg-status-text-w) / 10.5)),
+    var(--sg-status-msg-max)
+  );
+}
+html.signage[data-tier="xs"] .wbgt-body{
+  --sg-status-name-min:calc(64px * var(--sg-h-ratio));
+  --sg-status-msg-min:calc(16px * var(--sg-h-ratio));
+}
+html.signage[data-tier="md"] .wbgt-body{
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio) * 1.04), calc(var(--signage-h) * 0.33));
+  --sg-status-msg-max:calc(30px * var(--sg-h-ratio));
+}
+html.signage[data-tier="lg"] .wbgt-body{
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio) * 1.06), calc(var(--signage-h) * 0.34));
+  --sg-status-name-max:min(calc(115px * var(--sg-h-ratio)), var(--sg-status-name-vmax));
+  --sg-status-msg-min:calc(18px * var(--sg-h-ratio));
+  --sg-status-msg-max:calc(32px * var(--sg-h-ratio));
+}
+html.signage[data-tier="xl"] .wbgt-body{
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio) * 1.08), calc(var(--signage-h) * 0.30));
+  --sg-status-name-max:min(calc(118px * var(--sg-h-ratio)), var(--sg-status-name-vmax));
+  --sg-status-msg-min:calc(19px * var(--sg-h-ratio));
+  --sg-status-msg-max:calc(34px * var(--sg-h-ratio));
+}
+html.signage[data-tier="xs"] .wbgt-face{
+  max-width:min(50%, calc(var(--signage-h) * 0.40))!important;
+}
+/* PC全画面（16:10等）: 横長で縦が足りないとき — xl 以外のみ縮小 */
+html.signage-fill:not([data-tier="xl"]) .wbgt-body{
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio) * var(--sg-ar-k)), calc(var(--signage-h) * 0.32));
+}
+html.signage-fill[data-tier="xl"] .wbgt-body{
+  --sg-status-name-ideal:min(calc(98px * var(--sg-h-ratio) * 1.04), calc(var(--signage-h) * 0.30));
+}
+/* ほぼ安全・厳重警戒（4文字）: 顔と被らないよう幅÷4.2で抑える */
+html.signage .wbgt-body.wbgt-lv0,
+html.signage .wbgt-body.wbgt-lv3{
+  --sg-status-name-fit:min(
+    var(--sg-status-name-ideal),
+    calc(var(--sg-status-text-w) / 4.2)
+  );
+  --sg-status-msg:clamp(
+    var(--sg-status-msg-min),
+    min(
+      calc(var(--sg-status-name-ideal) * 23 / 98),
+      calc(var(--sg-status-text-w) / 10.5)
+    ),
+    var(--sg-status-msg-max)
+  );
+}
+html.signage .wbgt-body .wbgt-name{
+  font-size:calc(var(--sg-status-name) * var(--sg-status-fit-k, 1))!important;
+  line-height:1!important;
+}
+html.signage .wbgt-body .wbgt-msg{
+  font-size:calc(var(--sg-status-msg) * var(--sg-status-fit-k, 1))!important;
+  margin-top:calc(var(--sg-status-name) * var(--sg-status-fit-k, 1) * 0.08)!important;
+  line-height:1.15!important;
+}
+html.signage .wbgt-body.wbgt-lv4 .wbgt-msg{
+  font-size:min(var(--sg-status-msg), calc(var(--sg-status-text-w) / 14))!important;
+}
+/* モニター全画面(viewport/explicit): 基準解像度からスケール（上段エリア内に収める） */
+html.signage[data-status-fit="ref-scale"] .wbgt-body .wbgt-name{
+  font-size:calc(var(--sg-status-name-js) * var(--sg-status-fit-k, 1))!important;
+}
+html.signage[data-status-fit="ref-scale"] .wbgt-body .wbgt-msg{
+  font-size:calc(var(--sg-status-msg-js) * var(--sg-status-fit-k, 1))!important;
+  margin-top:calc(var(--sg-status-name-js) * var(--sg-status-fit-k, 1) * 0.08)!important;
+}
+html.signage[data-status-fit="ref-scale"] .wbgt-body.wbgt-lv0 .wbgt-name,
+html.signage[data-status-fit="ref-scale"] .wbgt-body.wbgt-lv3 .wbgt-name{
+  /* 左カラム幅（顔パッドの内側）に4文字を収める。はみ出しで顔に被らない */
+  font-size:min(
+    calc(var(--sg-status-name-js) * var(--sg-status-fit-k, 1)),
+    calc(100cqw / 4.45)
+  )!important;
+  overflow:hidden!important;
+}
+html.signage[data-status-fit="ref-scale"] .wbgt-body.wbgt-lv0 .wbgt-msg,
+html.signage[data-status-fit="ref-scale"] .wbgt-body.wbgt-lv3 .wbgt-msg{
+  font-size:calc(var(--sg-status-msg-js) * var(--sg-status-fit-k, 1))!important;
+  margin-top:calc(var(--sg-status-name-js) * var(--sg-status-fit-k, 1) * 0.08)!important;
+}
+
+/* 75インチなど低解像度（PCフル画面時のみ vw 微調整） */
+html:not(.signage)[data-tier="xs"] .wbgt-hdr{min-height:14%;padding:0.5vh 1.8vw;}
+html:not(.signage)[data-tier="xs"] .wbgt-hdr .t{font-size:clamp(18px,4.8vw,52px);}
+html:not(.signage)[data-tier="xs"] .wbgt-body{--status-name-size:clamp(36px,min(15vw,22vh),160px);}
+html:not(.signage)[data-tier="xs"] .wbgt-cards{gap:0.5vw;margin:0.5vh 0;}
+html:not(.signage)[data-tier="xs"] .wcard .v{font-size:clamp(16px,3.6vw,44px);}
+html:not(.signage)[data-tier="xs"] .wbar .n{font-size:clamp(11px,2.4vw,28px);}
+html:not(.signage)[data-tier="xs"] .wbar .rg{font-size:clamp(9px,2vw,22px);}
+html:not(.signage)[data-tier="sm"] .wbgt-body{--status-name-size:clamp(44px,min(16vw,24vh),200px);}
+
+/* ===== FULL-BLEED BOARD ===== */
+.board{position:fixed;inset:0;width:100vw;height:100vh;display:flex;flex-direction:column;transition:background 0.35s;}
+.hide{display:none!important;}
+
+/* ===== GEAR + DEMO OVERLAY ===== */
+#gear{position:fixed;bottom:12px;left:12px;z-index:50;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,0.45);color:#fff;font-size:17px;cursor:pointer;opacity:0.45;transition:opacity .2s;}
+#gear:hover{opacity:1;}
+#demo{position:fixed;bottom:52px;left:12px;z-index:50;background:rgba(20,20,28,0.96);border:1px solid #444;border-radius:10px;padding:12px 14px;display:none;flex-direction:column;gap:10px;max-width:320px;}
+#demo.show{display:flex;}
+#demo .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+#demo label{color:#ccc;font-size:12px;font-weight:700;min-width:54px;}
+#demo button{background:#333;color:#bbb;border:1px solid #555;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+#demo button.on{background:#4fc3f7;color:#06212e;border-color:#4fc3f7;}
+#demo input[type=range]{flex:1;min-width:110px;accent-color:#4fc3f7;cursor:pointer;}
+#demo .val{color:#4fc3f7;font-size:15px;font-weight:900;min-width:40px;text-align:center;}
+#demo .note{color:#f9a825;font-size:10px;line-height:1.4;}
+body.prod #gear,body.prod #demo,body.prod #tune-launcher{display:none!important;}
+#tune-launcher{
+  display:none;position:fixed;top:8px;left:8px;z-index:9997;
+  border:1px solid #4fc3f7;background:rgba(10,12,20,0.92);color:#4fc3f7;
+  border-radius:8px;padding:8px 14px;font-size:13px;font-weight:900;cursor:pointer;font-family:inherit;
+  box-shadow:0 4px 16px rgba(0,0,0,0.35);
+}
+html.demo-active:not(.tune-active) #tune-launcher{display:block;}
+
+/* ===== ヘッダー内：左上 ロゴ・現場・データ提供元 ===== */
+.hdr-loc{
+  min-width:0;align-self:center;
+  display:flex;align-items:center;gap:clamp(6px,0.75vw,14px);
+}
+.hdr-logo{
+  width:clamp(32px,min(4.2vw,7vh),68px);
+  height:clamp(32px,min(4.2vw,7vh),68px);
+  flex-shrink:0;object-fit:contain;display:block;
+}
+.hdr-loc-text{min-width:0;line-height:1.3;}
+.hdr-loc .loc-site{font-size:clamp(10px,1.45vw,22px);font-weight:900;}
+.hdr-loc .loc-src{font-size:clamp(9px,1.2vw,17px);font-weight:700;margin-top:0.2vh;opacity:0.82;}
+
+/* ========== WBGT MODE（参考レイアウト準拠） ========== */
+.wbgt-hdr{
+  background:#fff;
+  min-height:12%;
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+  gap:1vw;
+  padding:0.8vh 2.2vw;
+  flex-shrink:0;
+}
+.wbgt-hdr .hdr-loc{display:none;}
+.wbgt-hdr .t{
+  font-size:clamp(22px,4.8vw,72px);
+  font-weight:900;
+  color:#111;
+  line-height:1.1;
+  text-align:left;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:0.02em;
+}
+.wbgt-hdr .t-l1,.wbgt-hdr .t-l2{display:block;white-space:normal;word-break:keep-all;}
+.wbgt-hdr .t-xs{display:none;flex-direction:column;align-items:flex-start;gap:0.05em;}
+html.signage[data-tier="xs"] .wbgt-hdr .t-l1{display:none;}
+html.signage[data-tier="xs"] .wbgt-hdr .t-xs{display:flex;}
+.wbgt-hdr .r{text-align:right;line-height:1.05;align-self:center;flex-shrink:0;}
+.wbgt-hdr .d{font-size:clamp(10px,min(1.35vw,2.25vh),20px);font-weight:800;color:#111;}
+.wbgt-hdr .c{font-size:clamp(22px,min(4.6vw,7.7vh),68px);font-weight:900;color:#111;}
+
+.wbgt-body{
+  flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,50fr) minmax(0,23fr) auto;
+  padding:0;transition:background 0.35s;overflow:hidden;
+  --card-r:clamp(8px,1.2vw,14px);
+  --bar-r:clamp(10px,1.4vw,16px);
+  --face-w:clamp(165px,32vw,470px);
+  --face-right:5.5vw;
+  --face-top:50%;
+  --face-text-pad:clamp(185px,36vw,490px);
+  --status-name-size:clamp(52px,min(17.5vw,22vh),300px);
+  --status-msg-size:calc(var(--status-name-size) * 0.36);
+  --card-loupe:1.24;
+  --wbar-tri-w:clamp(10px,2.2vw,18px);
+  --wbar-tri-h:clamp(12px,2.6vh,20px);
+  --wbar-tri-clear:clamp(4px,0.8vh,8px);
+}
+.wbgt-top{
+  min-height:0;display:flex;align-items:center;justify-content:center;
+  padding:0.8vh 2.2vw 0;position:relative;z-index:4;
+}
+.wbgt-top .left{
+  flex:1;min-width:0;width:100%;text-align:center;box-sizing:border-box;
+  padding-left:2.2vw;padding-right:var(--face-text-pad);align-self:center;
+  display:flex;flex-direction:column;align-items:center;
+  container-type:inline-size;position:relative;z-index:2;
+}
+.wbgt-name{
+  font-size:var(--status-name-size);font-weight:900;line-height:1;letter-spacing:-0.02em;
+  text-align:center;width:100%;
+}
+.wbgt-body.wbgt-lv0 .wbgt-name,
+.wbgt-body.wbgt-lv3 .wbgt-name{
+  font-size:min(var(--status-name-size), calc(100cqw / 4.2));
+}
+.wbgt-msg{
+  font-size:clamp(11px, 7.5cqi, var(--status-msg-size));font-weight:700;margin-top:calc(var(--status-name-size) * 0.12);
+  text-align:center;width:100%;line-height:1.15;white-space:nowrap;
+}
+.wbgt-face{
+  position:absolute;right:var(--face-right);top:var(--face-top);transform:translateY(-50%);
+  width:var(--face-w);max-width:min(42vw,calc(var(--face-w)));flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  z-index:30;isolation:isolate;
+}
+.wbgt-face img{width:100%;border-radius:50%;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.2));pointer-events:none;transform-origin:center center;}
+/* WBGT顔イラスト — 5段階（意味が伝わる動き。translate/rotate/filter で scale 調整と競合しない） */
+.wbgt-face img[class^="anim-"]{will-change:translate,rotate,filter;}
+.wbgt-face img.anim-safe{animation:face-safe 3.2s ease-in-out infinite;}
+.wbgt-face img.anim-caution{animation:face-caution 4s ease-in-out infinite;}
+.wbgt-face img.anim-warning{animation:face-warning 2.4s ease-out infinite;}
+.wbgt-face img.anim-severe{animation:face-severe 3s ease-in-out infinite;}
+.wbgt-face img.anim-danger{animation:face-danger 1.45s ease-in-out infinite;}
+/* anim-safe（ほぼ安全）: 呼吸 — ゆっくり上下 */
+@keyframes face-safe{
+ 0%,100%{translate:0 0;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.2));}
+ 50%{translate:0 -4.5%;filter:drop-shadow(0 5px 12px rgba(0,0,0,0.16));}
+}
+/* anim-caution（注意）: 左右確認 — 周囲を見渡す（横振れ控えめ＝見出し被り防止） */
+@keyframes face-caution{
+ 0%,20%,80%,100%{translate:0 0;rotate:0deg;}
+ 32%{translate:-7% 0;rotate:-5deg;}
+ 58%{translate:7% 0;rotate:5deg;}
+}
+/* anim-warning（厳重警戒）: 心拍 — ドキドキ2回→休止 ※classクロス */
+@keyframes face-warning{
+ 0%,100%,72%{translate:0 0;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.22));}
+ 8%,15%{translate:0 -4.5%;filter:drop-shadow(0 6px 14px rgba(0,0,0,0.28));}
+ 22%,29%{translate:0 -4.5%;filter:drop-shadow(0 6px 14px rgba(0,0,0,0.28));}
+ 36%{translate:0 0;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.22));}
+}
+/* anim-severe（警戒）: 警告パルス — ゆっくり1回上下＋淡いオレンジ光 ※classクロス */
+@keyframes face-severe{
+ 0%,100%{translate:0 0;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.22));}
+ 42%{translate:0 -4.5%;filter:drop-shadow(0 6px 16px rgba(255,120,35,0.40));}
+ 58%{translate:0 -1.5%;filter:drop-shadow(0 5px 13px rgba(255,110,30,0.28));}
+}
+/* anim-danger（危険）: 横揺れ＋傾き */
+@keyframes face-danger{
+ 0%,100%{translate:0 0;rotate:0deg;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.24));}
+ 25%{translate:-7% 0;rotate:-6deg;filter:drop-shadow(0 5px 14px rgba(220,55,45,0.42));}
+ 50%{translate:0 0;rotate:0deg;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.24));}
+ 75%{translate:7% 0;rotate:6deg;filter:drop-shadow(0 5px 14px rgba(220,55,45,0.42));}
+}
+html.face-edit .wbgt-face{
+  touch-action:none;z-index:10;cursor:pointer;
+}
+html.face-edit .wbgt-face.face-selected{
+  outline:3px dashed rgba(255,255,255,0.92);outline-offset:4px;cursor:grab;
+  box-shadow:0 0 0 2px rgba(0,0,0,0.2);
+}
+html.face-edit .wbgt-face.face-dragging{
+  cursor:grabbing;outline-color:#4fc3f7;
+}
+
+.wbgt-cards{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(5px,0.8vw,12px);
+  margin:0 2vw calc(var(--wbar-tri-h) + var(--wbar-tri-clear));align-self:stretch;min-height:0;
+}
+.wcard{
+  background:#fff;border-radius:var(--card-r);padding:0.7vh 0.7vw 0.6vh;min-width:0;height:100%;min-height:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;
+  gap:0;overflow:hidden;position:relative;container-type:size;
+}
+.wcard-in{
+  display:grid;
+  grid-template-rows:minmax(0,40fr) minmax(0,60fr);
+  row-gap:clamp(3px,0.5vh,8px);
+  align-content:stretch;justify-items:center;
+  width:calc(100% / var(--card-loupe,1.24));height:calc(100% / var(--card-loupe,1.24));
+  transform:scale(var(--card-loupe,1.24));transform-origin:top center;box-sizing:border-box;
+  overflow:hidden;
+}
+.wcard .lbl,
+.wbgt-badge{
+  grid-row:1;
+  display:flex;align-items:center;justify-content:center;
+  width:100%;max-width:100%;
+  height:auto;min-height:0;max-height:100%;
+  margin:0;padding:0 0.15em;
+  box-sizing:border-box;overflow:hidden;
+  position:relative;z-index:1;
+  align-self:stretch;
+}
+.wcard .lbl{display:flex;align-items:center;justify-content:center;gap:0.16em;width:100%;font-size:min(calc(clamp(14px,2.1vw,32px) * 1.32),26cqh,calc(96cqw/5.8));font-weight:700;color:#222;white-space:nowrap;line-height:1.05;}
+.wcard .val{
+  grid-row:2;
+  display:flex;align-items:baseline;justify-content:center;width:100%;max-width:100%;
+  gap:0.12em;text-align:center;margin:0;padding:0 0.1em;
+  align-self:center;min-height:0;max-height:100%;overflow:hidden;box-sizing:border-box;
+  position:relative;z-index:1;
+}
+.wcard .ic{font-size:min(calc(clamp(16px,2.35vw,36px) * 1.18),1.05em,22cqh);line-height:1;flex-shrink:0;}
+.wcard .ic:not(.ic-thermo):not(.ic-humid):not(.ic-time){
+  display:inline-flex;align-items:center;justify-content:center;
+  width:1.05em;min-height:1.05em;
+}
+.wcard .ic-thermo{
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;vertical-align:middle;
+  flex-shrink:0;margin-right:0.06em;
+  position:relative;z-index:10;overflow:visible;
+  padding-top:0.04em;
+}
+.wcard .ic-thermo svg{
+  width:0.72em;height:1.0em;display:block;
+  transform:rotate(-8deg) translateY(0.08em);transform-origin:50% 90%;
+  position:relative;z-index:10;
+}
+.wcard .ic-humid,
+.wcard .ic-time{
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;vertical-align:middle;
+  flex-shrink:0;margin-right:0.06em;
+  position:relative;z-index:10;overflow:visible;
+}
+.wcard:has(.ic-humid) .lbl,
+.wcard:has(.ic-time) .lbl{overflow:visible;z-index:2;}
+.wcard:has(.ic-thermo) .lbl{
+  overflow:visible;z-index:2;
+  align-items:center;padding-top:0;
+}
+.wcard .v{font-size:min(calc(clamp(20px,4vw,60px) * 1.16),42cqh,calc(96cqw/4.8));font-weight:900;color:#111;line-height:1;max-width:100%;}
+.wcard .u{font-size:min(calc(clamp(12px,1.75vw,25px) * 1.10),22cqh);font-weight:700;color:#555;margin-left:0;}
+.wbgt-badge{
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:min(calc(clamp(12px,2vw,30px) * 1.18),26cqh,calc(96cqw/4.5));font-weight:900;border-radius:999px;
+  padding:0.28em 14px;transition:background 0.35s;align-self:center;white-space:nowrap;line-height:1.05;
+}
+
+.wbgt-bar-wrap{
+  flex:none;align-self:stretch;
+  padding:calc(var(--wbar-tri-h) + var(--wbar-tri-clear)) 2.2vw 0.6vh;
+  position:relative;
+  overflow:visible;
+}
+.wbgt-bar{
+  display:flex;
+  align-items:stretch;
+  gap:0;
+  min-height:clamp(40px,10.5vh,72px);
+  overflow:visible;
+  position:relative;
+}
+.wbgt-bar-pointer{
+  position:absolute;
+  top:calc(var(--wbar-tri-h) * -1 - var(--wbar-tri-clear));
+  left:var(--wbgt-ptr-pct,50%);
+  transform:translateX(-50%);
+  width:0;height:0;
+  border-left:var(--wbar-tri-w) solid transparent;
+  border-right:var(--wbar-tri-w) solid transparent;
+  border-top:var(--wbar-tri-h) solid #111;
+  border-bottom:none;
+  pointer-events:none;
+  z-index:8;
+}
+.wbar.active{padding-top:0.75vh;padding-bottom:0.75vh;}
+.wbar{
+  flex:1;min-width:0;
+  container-type:inline-size;
+  border-radius:0;
+  padding:0.65vh 1px;
+  text-align:center;font-weight:900;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  position:relative;
+}
+/* 安全：左上下を温度カードと同じ角丸 */
+.wbar[data-idx="0"]{border-radius:var(--card-r) 0 0 var(--card-r);z-index:1;}
+/* 注意・警戒：左上下を温度カードと同じ角丸 */
+.wbar[data-idx="1"],
+.wbar[data-idx="2"]{
+  border-radius:var(--card-r) 0 0 var(--card-r);
+  margin-left:calc(var(--card-r) * -1);
+  z-index:2;
+}
+.wbar[data-idx="1"]{overflow:hidden;}
+.wbar[data-idx="2"]{z-index:3;overflow:hidden;}
+/* 安全アクティブ時: 右端をクリップし注意の左角丸を露出 */
+.wbar[data-idx="0"].active{
+  clip-path:inset(0 var(--card-r) 0 0);
+}
+/* 注意アクティブ時: 右端をクリップし警戒の左角丸を露出 */
+.wbar[data-idx="1"].active{
+  clip-path:inset(0 var(--card-r) 0 0);
+}
+.wbar[data-idx="3"]{
+  border-radius:var(--card-r) 0 0 var(--card-r);
+  margin-left:calc(var(--card-r) * -1);
+  z-index:4;
+  overflow:hidden;
+}
+/* 警戒アクティブ時: 右端をクリップし厳重警戒の左角丸を露出 */
+.wbar[data-idx="2"].active{
+  clip-path:inset(0 var(--card-r) 0 0);
+}
+/* 厳重警戒アクティブ時: 右端をクリップし危険の左角丸を露出 */
+.wbar[data-idx="3"].active{
+  clip-path:inset(0 var(--card-r) 0 0);
+}
+.wbar[data-idx="4"]{
+  border-radius:var(--card-r);
+  margin-left:calc(var(--card-r) * -1);
+  z-index:5;
+  border:none;outline:none;box-shadow:none;
+  overflow:hidden;
+}
+.wbar .n,.wbar .rg{display:block;width:100%;text-align:center;}
+.wbar .n{font-size:clamp(10px,21cqi,17px);line-height:1.12;font-weight:900;white-space:nowrap;}
+.wbar .rg{font-size:clamp(9px,17cqi,14px);font-weight:700;line-height:1.12;margin-top:0.08em;}
+.wbar.active{z-index:6;}
+
+.wbgt-foot{display:none;height:0;background:transparent;width:100%;}
+
+/* ===== レイアウト微調整モード（?tune=1） ===== */
+#tune-panel{
+  display:none;position:fixed;top:8px;left:8px;right:auto;z-index:9999;
+  background:rgba(10,12,20,0.92);border:1px solid #4fc3f7;border-radius:8px;
+  padding:10px 12px;min-width:240px;max-width:280px;max-height:calc(100vh - 16px);overflow:auto;
+  font-size:11px;line-height:1.45;color:#ddd;pointer-events:auto;
+  font-family:'Consolas','Noto Sans JP',monospace;
+  box-shadow:0 8px 28px rgba(0,0,0,0.45);
+}
+html.tune-active #tune-panel:not(.tune-hidden){display:block!important;visibility:visible!important;}
+#tune-fab{
+  display:none;position:fixed;bottom:12px;left:12px;z-index:9998;
+  border:1px solid #4fc3f7;background:rgba(10,12,20,0.9);color:#4fc3f7;
+  border-radius:8px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer;font-family:inherit;
+}
+html.tune-active #tune-fab{display:block;}
+html.tune-active #tune-panel:not(.tune-hidden)~#tune-fab{display:none;}
+html.tune-active #tune-panel.tune-hidden{display:none!important;}
+html.tune-active.face-selected #tune-panel{opacity:0.55;}
+#tune-panel h3{margin:0 0 6px;font-size:12px;color:#4fc3f7;font-weight:900;}
+#tune-panel .cur{color:#fff;font-weight:900;font-size:13px;margin:4px 0 8px;}
+#tune-panel .val{color:#4fc3f7;}
+#tune-panel .help{color:#888;font-size:10px;margin-top:8px;line-height:1.5;}
+#tune-panel .list{max-height:140px;overflow:auto;margin:6px 0;padding:0;list-style:none;}
+#tune-panel .list li{padding:2px 0;color:#666;cursor:pointer;}
+#tune-panel .list li:hover{color:#aaa;}
+#tune-panel .tune-btns{display:flex;gap:8px;margin-top:8px;}
+#tune-panel .tune-btns button{
+  flex:1;border:1px solid #4fc3f7;background:#1a2a3a;color:#4fc3f7;border-radius:6px;
+  padding:6px 0;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit;
+}
+#tune-panel .tune-btns button:hover{background:#243848;}
+#tune-panel .list li.on{color:#4fc3f7;font-weight:700;}
+html.tune-active .wbgt-body{
+  padding:var(--tune-body-pad-t) var(--tune-body-pad-x) var(--tune-body-pad-b) var(--tune-body-pad-x)!important;
+}
+html.tune-active .wbgt-hdr{min-height:calc(var(--tune-hdr-min) * 1%);padding:calc(var(--tune-hdr-pad-v) * 1px) calc(var(--tune-hdr-pad-x) * 1px);}
+html.tune-active .wbgt-name{font-size:calc(var(--tune-name-size) * 1px)!important;line-height:1;text-align:center!important;width:100%;}
+html.tune-active .wbgt-msg{
+  font-size:calc(var(--tune-name-size) * 0.36 * 1px)!important;
+  margin-top:calc(var(--tune-msg-mt) * 1px);text-align:center!important;width:100%;white-space:nowrap!important;
+}
+html.tune-active .wbgt-top .left{
+  padding-right:calc(var(--tune-face-text-pad) * 1px)!important;
+  text-align:center!important;align-items:center!important;
+}
+html.tune-active .wbgt-face{
+  width:calc(var(--tune-face-size) * 1px)!important;
+  right:calc(var(--tune-face-right) * 1px)!important;
+  top:calc(var(--tune-face-top) * 1%)!important;
+  max-width:none!important;
+}
+html.signage.tune-active .wbgt-face{
+  width:calc(var(--tune-face-size) * 1px)!important;
+  right:calc(var(--tune-face-right) * 1px)!important;
+  top:calc(var(--tune-face-top) * 1%)!important;
+  max-width:none!important;
+}
+html.tune-active .wbgt-cards{gap:calc(var(--tune-cards-gap) * 1px);margin:calc(var(--tune-cards-mt) * 1px) 0;}
+html.tune-active .wcard .v{font-size:calc(var(--tune-card-v) * 1px)!important;}
+html.tune-active .wcard .lbl{font-size:calc(var(--tune-card-lbl) * 1px)!important;}
+html.tune-active .wbgt-bar-wrap{
+  padding-left:calc(var(--tune-bar-margin-x) * 1px)!important;
+  padding-right:calc(var(--tune-bar-margin-x) * 1px)!important;
+  padding-bottom:calc(var(--tune-body-pad-b) * 1px)!important;
+}
+html.tune-active .wbgt-bar{overflow:visible!important;}
+html.tune-active .wbar[data-idx="0"]{border-radius:var(--card-r) 0 0 var(--card-r)!important;}
+html.tune-active .wbar[data-idx="4"]{
+  border-radius:var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+}
+html.tune-active .wbar[data-idx="1"],
+html.tune-active .wbar[data-idx="2"]{
+  border-radius:var(--card-r) 0 0 var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+}
+html.tune-active .wbar[data-idx="1"]{overflow:hidden!important;}
+html.tune-active .wbar[data-idx="2"]{overflow:hidden!important;}
+html.tune-active .wbar[data-idx="3"]{
+  border-radius:var(--card-r) 0 0 var(--card-r)!important;
+  margin-left:calc(var(--card-r) * -1)!important;
+  overflow:hidden!important;
+}
+html.tune-active .wbar[data-idx="0"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.tune-active .wbar[data-idx="1"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.tune-active .wbar[data-idx="2"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.tune-active .wbar[data-idx="3"].active{
+  clip-path:inset(0 var(--card-r) 0 0)!important;
+}
+html.tune-active .wbar .n{font-size:calc(var(--tune-wbar-n) * 1px)!important;}
+html.tune-active .wbar .rg{font-size:calc(var(--tune-wbar-rg) * 1px)!important;}
+html.tune-active #signage-credit{bottom:calc(var(--tune-credit-bottom) * 1px)!important;}
+
+/* ========== RAIN MODE（参考 20% / 60% / 20% · 左27% / 右73% 固定） ========== */
+.rain{
+  flex:1;min-height:0;overflow:hidden;
+  display:grid;
+  grid-template-rows:20fr 60fr 20fr;
+  --rain-pad-x:2.6vw;
+  --rain-pad-y:1.6vh;
+  --rain-left-w:27%;
+  --rain-face-share:36%;
+  --rain-txt:#fff;
+  --rain-divider:#fff;
+  transition:background 0.35s;
+}
+.rain-hdr{
+  min-height:0;overflow:hidden;
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:end;
+  padding:var(--rain-pad-y) var(--rain-pad-x) calc(var(--rain-pad-y)*0.65);
+  border-bottom:2px solid var(--rain-txt);
+}
+.rain-hdr-side{display:none;}
+.rain-hdr .t{
+  grid-column:1/-1;grid-row:1;
+  font-size:clamp(22px,min(5.2vw,9.2vh),92px);
+  font-weight:900;line-height:1;text-align:center;color:var(--rain-txt);
+  min-width:0;align-self:center;padding-bottom:0.25vh;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.rain-hdr .r{
+  grid-column:2;grid-row:1;z-index:1;
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:center;
+  text-align:right;line-height:1.05;color:var(--rain-txt);min-width:0;
+}
+.rain-hdr .d,.rain-hdr .c{line-height:1;font-variant-numeric:tabular-nums;}
+.rain-hdr .d{font-size:clamp(10px,min(1.35vw,2.25vh),20px);font-weight:800;white-space:nowrap;}
+.rain-hdr .c{font-size:clamp(22px,min(4.6vw,7.7vh),68px);font-weight:900;white-space:nowrap;}
+
+.rain-mid{
+  min-height:0;overflow:hidden;
+  display:grid;
+  grid-template-columns:minmax(0,var(--rain-left-w)) max(1px,2px) minmax(0,1fr);
+  column-gap:2.2vw;
+  padding:2vh var(--rain-pad-x) 1.6vh;
+  align-items:stretch;
+}
+.rain-mid-left{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;align-self:stretch;}
+.rain-lvbox{
+  width:100%;max-width:100%;height:auto;max-height:100%;
+  position:relative;flex-shrink:1;align-self:center;
+  border:none;background:transparent;overflow:visible;
+}
+.rain-lvbox .rain-lv-crop{display:none;overflow:hidden;width:100%;max-height:100%;aspect-ratio:320/268;align-items:flex-start;justify-content:center;}
+.rain-lvbox .rain-lv-img{display:none;width:100%;height:auto;object-fit:cover;object-position:center top;}
+.rain-lvbox.has-img .rain-lv-crop{display:flex;}
+.rain-lvbox.has-img .rain-lv-img{display:block;}
+.rain-lvbox.has-img .rain-lv-fallback{display:none;}
+.rain-lvbox .rain-lv-fallback{
+  display:none;width:100%;max-height:100%;
+  align-items:center;justify-content:center;
+}
+.rain-lvbox.use-fallback .rain-lv-fallback{display:flex;}
+.rain-lv-card{
+  width:100%;max-height:100%;display:flex;flex-direction:column;
+  border-radius:12px;overflow:hidden;box-sizing:border-box;
+}
+.rain-lvbox .cap{
+  font-size:clamp(9px,min(1.35vw,2.2vh),22px);font-weight:900;text-align:center;line-height:1.2;
+  padding:0.65vh 0.4vw;flex-shrink:0;width:100%;margin:0;
+  border-radius:0;
+}
+.rain-lvbox .lvwrap{
+  width:100%;aspect-ratio:1;flex:1 1 auto;min-height:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0.15vh;padding:0.5vh 0.3vw;
+  border:none;border-radius:0;box-sizing:border-box;
+}
+.rain-lvbox .lv{font-size:clamp(11px,min(1.65vw,2.7vh),28px);font-weight:900;line-height:1;}
+.rain-lvbox .num{font-size:clamp(52px,min(11vw,22vh),200px);font-weight:900;line-height:0.88;letter-spacing:-0.04em;}
+
+.rain-vdiv{background:var(--rain-divider);width:2px;min-height:0;align-self:stretch;}
+
+.rain-main{
+  min-width:0;min-height:0;overflow:hidden;
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr);
+  height:100%;
+  padding-top:0.4vh;
+  gap:0.9vh;
+}
+.rain-pub{
+  align-self:flex-start;flex-shrink:0;border-radius:999px;
+  font-size:clamp(10px,min(1.55vw,2.65vh),26px);font-weight:900;
+  padding:0.35vh 1.2vw;line-height:1.2;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rain-pub-upd{font-size:1.28em;font-weight:900;}
+.rain-name{
+  flex-shrink:0;
+  font-size:clamp(24px,min(6.2vw,10.5vh),100px);font-weight:900;
+  line-height:1.06;letter-spacing:-0.02em;margin:0;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+.rain-body{
+  min-height:0;overflow:hidden;min-width:0;
+  display:grid;grid-template-rows:minmax(0,1fr) auto;
+}
+.rain-action{
+  min-height:0;overflow:hidden;min-width:0;
+  display:grid;grid-template-columns:minmax(0,var(--rain-face-share)) minmax(0,1fr);
+  column-gap:1.8vw;align-items:start;align-self:center;
+}
+.rain-face{width:100%;max-width:100%;justify-self:center;min-width:0;}
+.rain-face img{width:100%;height:auto;border-radius:50%;display:block;filter:none;background:transparent;}
+.rain-textcol{min-width:0;min-height:0;display:flex;align-items:center;justify-content:flex-start;overflow:visible;container-type:inline-size;}
+.rain-msg{
+  font-size:min(clamp(20px,min(7.2vw,12.4vh),110px), calc(98cqi / 9.7));font-weight:900;line-height:1.1;
+  overflow:visible;white-space:normal;word-break:keep-all;max-width:100%;width:100%;
+  text-align:left;
+}
+.rain-sub{
+  font-size:clamp(16px,min(3.8vw,7.4vh),72px);font-weight:900;line-height:1.16;
+  text-align:left;justify-self:stretch;align-self:end;
+  padding:0.4vh 0 0 calc(var(--rain-face-share) + 1.8vw);max-width:100%;box-sizing:border-box;
+  overflow:visible;white-space:normal;word-break:keep-all;
+}
+
+.rain-bar{
+  min-height:0;overflow:visible;
+  display:flex;align-items:center;
+  gap:0.55vw;
+  padding:1.2vh var(--rain-pad-x) 1.8vh;
+}
+.rbar{
+  flex:1 1 0;min-width:0;align-self:center;height:66.667%;max-height:100%;
+  border:2px solid #111;border-radius:10px;
+  padding:0.55vh 3px;text-align:center;font-weight:900;line-height:1.18;
+  display:flex;flex-direction:column;justify-content:center;
+  box-sizing:border-box;
+}
+.rbar .n{font-size:clamp(10px,min(1.5vw,2.6vh),28px);display:block;}
+.rbar .nm{font-size:clamp(9px,min(1.25vw,2.15vh),22px);display:block;margin-top:0.12vh;}
+.rbar.active{flex:1.5 1.5 0;align-self:stretch;height:auto;outline:none;z-index:1;}
+.rbar.active .n{font-size:clamp(15px,min(2.5vw,4.3vh),46px);}
+.rbar.active .nm{font-size:clamp(13px,min(2.1vw,3.6vh),36px);}
+.rain[data-rain-lv="4"] .rbar.active,
+.rain[data-rain-lv="5"] .rbar.active{border-color:#fff;}
+.rain[data-rain-lv="1"] .rbar.active,
+.rain[data-rain-lv="2"] .rbar.active,
+.rain[data-rain-lv="3"] .rbar.active{border-color:#111;}
+
+/* ========== RAIN サイネージ（432×288 基準 · 全レベル同一配置） ========== */
+html.signage .rain{
+  height:100%!important;min-height:0!important;
+  grid-template-rows:minmax(0,20fr) minmax(0,60fr) minmax(0,20fr)!important;
+  --rain-pad-x:calc(var(--signage-w) * 0.026);
+  --rain-pad-y:calc(var(--signage-h) * 0.016);
+  --rain-left-w:27%;
+  --rain-face-share:28%;
+  --rain-title-size:calc(min(calc(var(--signage-w) * 0.083), calc(var(--signage-h) * 0.17)) * var(--sg-ar-k));
+  --rain-name-size:calc(min(calc(var(--signage-w) * 0.108), calc(var(--signage-h) * 0.152)) * var(--sg-ar-k));
+  --rain-msg-size:calc(min(calc(var(--signage-w) * 0.112), calc(var(--signage-h) * 0.172)) * var(--sg-ar-k));
+  --rain-sub-size:calc(min(calc(var(--signage-w) * 0.086), calc(var(--signage-h) * 0.118)) * var(--sg-ar-k));
+  --rain-pub-size:calc(min(calc(var(--signage-w) * 0.022), calc(var(--signage-h) * 0.033)) * var(--sg-ar-k));
+  --rain-pub-upd-size:calc(min(calc(var(--signage-w) * 0.030), calc(var(--signage-h) * 0.045)) * var(--sg-ar-k));
+  --rain-bar-n-size:min(calc(var(--signage-w) * 0.023), 22cqi);
+  --rain-bar-nm-size:min(calc(var(--signage-w) * 0.019), 18cqi);
+  --rain-bar-n-active:min(calc(var(--signage-w) * 0.039), 33cqi);
+  --rain-bar-nm-active:min(calc(var(--signage-w) * 0.032), 27cqi);
+  --rain-bar-nm-active-long:min(calc(var(--signage-w) * 0.026), 22cqi);
+  --rain-mid-gap:calc(var(--signage-w) * 0.022);
+  --rain-action-gap:calc(var(--signage-w) * 0.012);
+  --rain-main-gap:calc(var(--signage-h) * 0.009);
+  --rain-face-max:calc(var(--signage-h) * 0.34);
+}
+html.signage-fill .rain{
+  grid-template-rows:minmax(0,22fr) minmax(0,58fr) minmax(0,20fr)!important;
+  --rain-face-share:26%;
+  --rain-face-max:calc(var(--signage-h) * 0.32);
+}
+html.signage .rain-hdr{
+  min-height:0!important;overflow:hidden!important;
+  align-items:center!important;
+  grid-template-columns:1fr auto!important;
+  padding:var(--rain-pad-y) var(--rain-pad-x) calc(var(--rain-pad-y) * 0.65)!important;
+  border-bottom-width:max(1px, calc(var(--signage-h) * 0.007))!important;
+}
+html.signage .rain-hdr .t{
+  grid-column:1/-1!important;grid-row:1!important;
+  font-size:var(--rain-title-size)!important;
+  line-height:1.02!important;
+  padding-bottom:calc(var(--signage-h) * 0.002)!important;
+  max-height:100%!important;overflow:hidden!important;
+}
+html.signage-fill .rain-hdr .t{
+  font-size:min(var(--rain-title-size), calc(var(--signage-h) * 0.125))!important;
+}
+html.signage .rain-hdr .r{
+  grid-column:2!important;grid-row:1!important;z-index:1!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;
+  justify-content:center!important;line-height:1.05!important;
+}
+html.signage .rain-hdr .d,
+html.signage .rain-hdr .c{line-height:1!important;font-variant-numeric:tabular-nums!important;}
+html.signage .rain-hdr .d{font-size:var(--sg-hdr-d)!important;font-weight:800!important;}
+html.signage .rain-hdr .c{font-size:var(--sg-hdr-c)!important;font-weight:900!important;}
+
+html.signage .rain-vdiv{width:max(1px, calc(var(--signage-h) * 0.007))!important;}
+html.signage .rain-lvbox.has-img .rain-lv-crop{
+  max-height:min(100%, calc(var(--signage-h) * 0.44))!important;
+  aspect-ratio:320/268!important;
+}
+html.signage .rain-lvbox.has-img .rain-lv-img{
+  width:100%!important;height:auto!important;
+  object-fit:cover!important;object-position:center top!important;
+}
+html.signage .rain-lv-card{
+  max-height:min(100%, calc(var(--signage-h) * 0.44))!important;
+  border-radius:calc(var(--signage-w) * 0.028)!important;
+}
+html.signage .rain-lvbox .cap{
+  font-size:min(calc(var(--signage-w) * 0.021), calc(var(--signage-h) * 0.0315))!important;
+  padding:calc(var(--signage-h) * 0.007) calc(var(--signage-w) * 0.008)!important;
+}
+html.signage .rain-lvbox .lvwrap{
+  gap:calc(var(--signage-h) * 0.001)!important;
+  padding:calc(var(--signage-h) * 0.005) calc(var(--signage-w) * 0.003)!important;
+}
+html.signage .rain-lvbox .lv{font-size:min(calc(var(--signage-w) * 0.026), calc(var(--signage-h) * 0.039))!important;}
+html.signage .rain-lvbox .num{font-size:min(calc(var(--signage-w) * 0.17), calc(var(--signage-h) * 0.35))!important;}
+
+html.signage .rain-mid{
+  min-height:0!important;
+  grid-template-columns:minmax(0,var(--rain-left-w)) max(1px, calc(var(--signage-h) * 0.007)) minmax(0,1fr)!important;
+  column-gap:var(--rain-mid-gap)!important;
+  padding:calc(var(--signage-h) * 0.02) var(--rain-pad-x) calc(var(--signage-h) * 0.016)!important;
+  overflow:hidden!important;align-items:stretch!important;
+}
+html.signage .rain-mid-left{align-items:center!important;justify-content:center!important;align-self:stretch!important;overflow:hidden!important;}
+html.signage .rain-lvbox{max-width:100%!important;overflow:hidden!important;}
+html.signage .rain-main{
+  min-width:0!important;overflow:hidden!important;
+  display:grid!important;grid-template-rows:auto auto minmax(0,1fr)!important;
+  height:100%!important;gap:var(--rain-main-gap)!important;
+  padding-top:calc(var(--signage-h) * 0.004)!important;
+}
+html.signage-fill .rain-main{
+  --rain-main-gap:calc(var(--signage-h) * 0.014)!important;
+}
+html.signage-fill .rain-name{
+  margin-bottom:calc(var(--signage-h) * 0.016)!important;
+  font-size:min(var(--rain-name-size), calc(var(--signage-h) * 0.105))!important;
+}
+html.signage-fill .rain-body{
+  padding-top:calc(var(--signage-h) * 0.01)!important;
+  overflow:hidden!important;
+  min-height:0!important;
+}
+html.signage .rain-body{
+  min-width:0!important;min-height:0!important;
+  display:grid!important;grid-template-rows:minmax(0,1fr) auto!important;
+  container-type:inline-size!important;
+}
+html.signage .rain-action{
+  grid-template-columns:minmax(0,var(--rain-face-max)) minmax(0,1fr)!important;
+  column-gap:var(--rain-action-gap)!important;min-width:0!important;max-width:100%!important;
+  height:100%!important;min-height:0!important;
+  align-items:center!important;align-self:stretch!important;
+  overflow:visible!important;
+}
+html.signage .rain-textcol{
+  min-width:0!important;max-width:100%!important;container-type:inline-size!important;
+  justify-content:flex-start!important;align-items:center!important;
+  align-self:center!important;height:auto!important;max-height:100%!important;
+  overflow:visible!important;
+  transform:translateY(calc(var(--signage-h) * -0.09 + var(--rain-msg-size) * 0.61))!important;
+}
+html.signage .rain-msg{
+  font-size:min(var(--rain-msg-size), calc(99cqi / 10.05))!important;
+  line-height:1.08!important;max-width:100%!important;width:100%!important;
+  white-space:normal!important;word-break:keep-all!important;
+  overflow:visible!important;
+  text-align:left!important;
+}
+html.signage .rain-sub{
+  font-size:min(var(--rain-sub-size), calc((100cqi - var(--rain-face-max) - var(--rain-action-gap)) / 23.2))!important;
+  padding:0 0 calc(var(--signage-h) * 0.01) calc(var(--rain-face-max) + var(--rain-action-gap))!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;word-break:keep-all!important;
+  text-align:left!important;justify-self:stretch!important;align-self:end!important;
+  box-sizing:border-box!important;overflow:visible!important;max-width:100%!important;
+  transform:none!important;
+}
+html.signage .rain-name{
+  font-size:var(--rain-name-size)!important;
+  margin:0!important;line-height:1.06!important;
+  white-space:nowrap!important;text-overflow:ellipsis!important;
+}
+html.signage .rain-pub{
+  font-size:var(--rain-pub-size)!important;
+  padding:calc(var(--signage-h) * 0.003) calc(var(--signage-w) * 0.012)!important;
+  border-radius:999px!important;max-width:100%!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+html.signage .rain-pub-upd{font-size:var(--rain-pub-upd-size)!important;font-weight:900!important;}
+html.signage .rain-face{
+  width:min(100%, var(--rain-face-max))!important;
+  max-width:min(100%, var(--rain-face-max))!important;
+  max-height:100%!important;height:auto!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  justify-self:center!important;align-self:center!important;overflow:visible!important;
+}
+html.signage .rain-face img{
+  display:block!important;
+  width:100%!important;height:auto!important;
+  max-width:100%!important;max-height:min(100%, var(--rain-face-max))!important;
+  object-fit:contain!important;object-position:center center!important;
+}
+
+html.signage .rain-bar{
+  min-height:0!important;overflow:hidden!important;
+  gap:calc(var(--signage-w) * 0.0055)!important;
+  padding:calc(var(--signage-h) * 0.012) var(--rain-pad-x) calc(var(--signage-h) * 0.018)!important;
+  align-items:center!important;
+}
+html.signage .rbar{
+  flex:1 1 0!important;align-self:center!important;
+  height:66.667%!important;max-height:100%!important;
+  border-width:max(1px, calc(var(--signage-h) * 0.007))!important;
+  border-radius:calc(var(--signage-w) * 0.023)!important;
+  padding:calc(var(--signage-h) * 0.0055) 1px!important;
+  container-type:inline-size;
+}
+html.signage .rbar .n{font-size:var(--rain-bar-n-size)!important;line-height:1.12!important;}
+html.signage .rbar .nm{font-size:var(--rain-bar-nm-size)!important;margin-top:calc(var(--signage-h) * 0.001)!important;line-height:1.12!important;}
+html.signage .rbar[data-idx="3"] .nm,
+html.signage .rbar[data-idx="4"] .nm{font-size:min(calc(var(--signage-w) * 0.015), 14cqi)!important;}
+html.signage .rbar.active .n{font-size:var(--rain-bar-n-active)!important;}
+html.signage .rbar.active .nm{font-size:var(--rain-bar-nm-active)!important;}
+html.signage .rbar.active[data-idx="3"] .nm,
+html.signage .rbar.active[data-idx="4"] .nm{font-size:var(--rain-bar-nm-active-long)!important;}
+html.signage .rbar.active{
+  flex:1.5 1.5 0!important;align-self:stretch!important;height:auto!important;
+  outline:none!important;z-index:1!important;
+}
+html.signage .rain[data-rain-lv="4"] .rbar.active,
+html.signage .rain[data-rain-lv="5"] .rbar.active{border-color:#fff!important;}
+html.signage .rain[data-rain-lv="1"] .rbar.active,
+html.signage .rain[data-rain-lv="2"] .rbar.active,
+html.signage .rain[data-rain-lv="3"] .rbar.active{border-color:#111!important;}
+</style>
+</head>
+<body>
+<button type="button" id="tune-launcher" onclick="openTuneMode()" title="レイアウト微調整モードを開く">📐 微調整モード</button>
+<div id="signage-root">
+
+<button id="gear" onclick="document.getElementById('demo').classList.toggle('show')">⚙</button>
+<div id="demo">
+  <div class="row">
+    <label>表示</label>
+    <button id="modeWbgt" class="on" onclick="setMode('wbgt')">WBGT</button>
+    <button id="modeRain" onclick="setMode('rain')">大雨情報</button>
+  </div>
+  <div id="wbgtCtl">
+    <div class="row"><label>WBGT</label><input type="range" id="wS" min="15" max="36" step="0.5" value="23.0"><span class="val" id="wV">23.0</span></div>
+    <div class="row"><label>段階</label>
+      <button type="button" onclick="setWbgtLevel(0)">ほぼ安全</button>
+      <button type="button" onclick="setWbgtLevel(1)">注意</button>
+      <button type="button" onclick="setWbgtLevel(2)">警戒</button>
+      <button type="button" onclick="setWbgtLevel(3)">厳重</button>
+      <button type="button" onclick="setWbgtLevel(4)">危険</button>
+    </div>
+    <div class="row"><label>温度</label><input type="range" id="tS" min="18" max="42" step="0.5" value="26.0"><span class="val" id="tV">26.0</span></div>
+    <div class="row"><label>湿度</label><input type="range" id="hS" min="20" max="100" step="1" value="50"><span class="val" id="hV">50</span></div>
+  </div>
+  <div id="rainCtl" class="hide">
+    <div class="row"><label>警戒レベル</label>
+      <button onclick="setRain(1)">1</button><button onclick="setRain(2)">2</button>
+      <button onclick="setRain(3)">3</button><button onclick="setRain(4)">4</button><button onclick="setRain(5)">5</button>
+    </div>
+  </div>
+  <div class="row">
+    <label>微調整</label>
+    <button type="button" onclick="openTuneMode()">レイアウト微調整を開く</button>
+  </div>
+  <div class="note">⚠ 本番: gas/api.gs を貼り付け→「新しいデプロイ」必須。古いGASのままだと取得不可になります。</div>
+</div>
+
+<!-- ===== WBGT BOARD ===== -->
+<div class="board" id="wbgtBoard">
+  <div class="wbgt-hdr">
+    <div class="t">
+      <span class="t-l1">熱中症(WBGT)モニタリングシステム</span>
+      <span class="t-xs"><span>熱中症(WBGT)</span><span>モニタリングシステム</span></span>
+    </div>
+    <div class="r"><div class="d" id="wDate"></div><div class="c" id="wClock">--:--</div></div>
+  </div>
+  <div class="wbgt-body" id="wBody" style="background:#FAD24A">
+    <div class="wbgt-top">
+      <div class="left">
+        <div class="wbgt-name" id="wName" style="color:#1a1a1a">注意</div>
+        <div class="wbgt-msg"  id="wMsg" style="color:#1a1a1a">積極的に水分補給</div>
+      </div>
+      <div class="wbgt-face" id="wFaceBox"><img id="wFace" src="" alt=""></div>
+    </div>
+    <div class="wbgt-cards">
+      <div class="wcard wcard-metric"><div class="wcard-in"><div class="lbl"><span class="ic ic-thermo" aria-hidden="true"><svg viewBox="0 0 20 32" xmlns="http://www.w3.org/2000/svg"><rect x="7.5" y="2" width="5" height="18" rx="2.5" fill="#f8bbd0" stroke="#bdbdbd" stroke-width="1"/><circle cx="10" cy="26" r="6" fill="#e53935" stroke="#bdbdbd" stroke-width="1"/><rect x="8.5" y="10" width="3" height="10" rx="1.5" fill="#e53935"/></svg></span>温度</div><div class="val"><span class="v" id="wT">26.0</span><span class="u">℃</span></div></div></div>
+      <div class="wcard wcard-metric"><div class="wcard-in"><div class="lbl"><span class="ic ic-humid" aria-hidden="true">💧</span>湿度</div><div class="val"><span class="v" id="wH">50</span><span class="u">%</span></div></div></div>
+      <div class="wcard wcard-wbgt"><div class="wcard-in"><span class="wbgt-badge" id="wBadge">WBGT</span><div class="val"><span class="v" id="wW">23.0</span></div></div></div>
+      <div class="wcard wcard-metric"><div class="wcard-in"><div class="lbl"><span class="ic ic-time" aria-hidden="true">🕐</span>更新時刻</div><div class="val"><span class="v" id="wUpd">--:--</span></div></div></div>
+    </div>
+    <div class="wbgt-bar-wrap">
+      <div class="wbgt-bar" id="wBar"></div>
+    </div>
+    <div class="wbgt-foot"></div>
+  </div>
+</div>
+
+<!-- ===== RAIN BOARD ===== -->
+<div class="board hide" id="rainBoard">
+  <div class="rain" id="rainArea">
+    <div class="rain-hdr" id="rHdr">
+      <div class="rain-hdr-side hdr-loc">
+        <img class="hdr-logo" src="assets/logo.png" alt="">
+        <div class="hdr-loc-text">
+          <div class="loc-site" data-loc-site>愛知県名古屋市</div>
+          <div class="loc-src" data-loc-src>気象庁（名古屋市）</div>
+        </div>
+      </div>
+      <div class="t">大雨情報</div>
+      <div class="r"><div class="d" id="rDate"></div><div class="c" id="rClock">--:--</div></div>
+    </div>
+    <div class="rain-mid">
+      <div class="rain-mid-left">
+        <div class="rain-lvbox use-fallback" id="rLvBox">
+          <div class="rain-lv-crop"><img class="rain-lv-img" id="rLvImg" src="" alt=""></div>
+          <div class="rain-lv-fallback">
+            <div class="rain-lv-card">
+              <div class="cap">現在の警戒レベル</div>
+              <div class="lvwrap"><div class="lv">レベル</div><div class="num" id="rNum">1</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rain-vdiv" id="rVdiv"></div>
+      <div class="rain-main">
+        <span class="rain-pub" id="rPub"><span id="rPubState">発表中</span><span class="rain-pub-upd" id="rPubUpd"></span></span>
+        <div class="rain-name" id="rName">早期注意情報</div>
+        <div class="rain-body">
+          <div class="rain-action">
+            <div class="rain-face"><img id="rFace" src="" alt=""></div>
+            <div class="rain-textcol"><div class="rain-msg" id="rMsg">今後の気象情報に<br>ご注意ください</div></div>
+          </div>
+          <div class="rain-sub" id="rSub">急な天候変化に備え最新情報をご確認ください</div>
+        </div>
+      </div>
+    </div>
+    <div class="rain-bar" id="rBar"></div>
+  </div>
+</div>
+
+</div><!-- /#signage-root -->
+
+<div id="tune-panel" aria-hidden="true">
+  <h3>レイアウト微調整</h3>
+  <div class="cur" id="tuneCur">—</div>
+  <ul class="list" id="tuneList"></ul>
+  <div class="tune-btns">
+    <button type="button" id="tuneMinus" title="値を減らす">−</button>
+    <button type="button" id="tunePlus" title="値を増やす">＋</button>
+  </div>
+  <div class="help">
+    ↑↓ または ＋− で調整 · ←→ で項目切替 · Shift+↑↓ ±10<br>
+    S 保存 · R リセット · C コピー · Esc パネル表示切替<br>
+    顔をクリック→ドラッグで移動 · 完了したら C でコピー
+  </div>
+</div>
+
+<button type="button" id="tune-fab" title="微調整パネルを表示">微調整パネル</button>
+
+<script src="data/sites.js"></script>
+<script>
+/* ============================================================
+   現場ごとの設定（テンプレート）
+   - 会場は setup.html で全国テンプレートから選び URL 発行
+   - URL ?site_id=nagoya 等で会場を切替（見た目は共通）
+   - GAS_URL 空 → デモ（⚙スライダー）
+   - GAS_URL 設定 + DEMO_MODE false → 本番
+   ============================================================ */
+const CONFIG = {
+  DEMO_MODE:    false,       // true=デモ（⚙表示） / false=本番（⚙非表示）★本番はfalse
+  DEFAULT_MODE: 'wbgt',      // ループ無効時の起動画面
+  LOOP_SEC:       8,         // WBGT・大雨 各画面の表示秒数（発表中は交互に切替）
+  RAIN_LOOP_MIN:  2,         // 大雨注意報以上が発表されたらループに含める
+  GAS_URL:        'https://script.google.com/macros/s/AKfycbypX8gmSDsx449D61PUHEkud6863ENczcivJ4axfVxZhLNDtcjx1we7fYTPeTw0kmBx/exec',
+  SITE_ID:        'nagoya',  // data/sites.js の id（全国テンプレート）
+  SITE_NAME:      '愛知県名古屋市',         // 左上に表示する現場名（site_id で上書き可）
+  WBGT_POINT:     '511060',  // 環境省地点（6桁）。setup / site_id で変更
+  WBGT_PLACE:     '環境省（観測地点：名古屋）',
+  WBGT_ENV_FALLBACK: true,   // GAS失敗時に環境省API/CSVを直接取得
+  RAIN_AREA:      '2310000', // 気象庁 市町村等コード。setup / site_id で変更
+  RAIN_PLACE:     '気象庁（名古屋市）',
+  RAIN_JMA_FALLBACK: true,   // GAS失敗時に気象庁APIを直接取得
+  FETCH_MIN:      30,        // 予備間隔（分）※通常は環境省更新後スロット取得
+  FETCH_TIMEOUT_MS: 8000,     // 1回の取得タイムアウト（ms）★長すぎると「取得不可」が続く
+  SHOW_CREDIT:    false,     // データ提供元（画面下部）※一旦非表示
+  SHOW_LOC_SRC:   false,     // 左上の気象庁・環境省表記 ※一旦非表示
+  /* --- サイネージ（LED）--- ★現場のピッチ・インチに合わせて必ず設定
+     P3.47: 75"=432×288 / 100"=576×432 / 125"=720×576
+     P2.87: 75"=528×352 / 100"=704×528 / 125"=880×704
+     URLでも上書き可: ?pitch=P3.47&inch=100
+     空にするとPCフル画面レイアウト（サイネージプレビューと不一致） */
+  SIGNAGE_PITCH:  'P3.47',    // 'P3.47' | 'P2.87' ★現場のLEDに合わせる
+  SIGNAGE_INCH:   100,        // 75 | 100 | 125 ★現場のLEDに合わせる
+  SIGNAGE_W:      0,          // 任意解像度（pitch/inchより優先）。0=テーブル参照
+  SIGNAGE_H:      0,
+  SIGNAGE_VIEWPORT_FILL: false, // ★常にfalse（自動フィット必須）。引き伸ばしは ?viewport=stretch のみ
+  PIN_MODE:       '',        // URL ?mode=rain|wbgt で表示ループを固定
+  /* --- WBGT顔アイコン（位置・大きさ）---
+     サイネージ: キャンバス幅に対する比率 / PC: vw・% */
+  FACE_SIZE_RATIO:  0.31,   // サイネージ幅 × この値 = 顔の幅(px)（75"基準と同じ比率）
+  FACE_RIGHT_RATIO: 0.07,   // サイネージ幅 × この値 = 右余白(px)
+  FACE_TOP_PCT:     50,      // 縦位置（%）50=中央
+  FACE_SIZE_VW:     32,      // PCフル画面時の幅(vw)
+  FACE_RIGHT_VW:    5.5,     // PCフル画面時の右余白(vw)
+};
+const LAYOUT_VER=132;
+/** 環境省実況値: 毎時〜30分・〜45分頃に更新 → その直後に取得 */
+const WBGT_FETCH_SLOTS_MIN=[33,48];
+let fetchTimer=null;
+const SIGNAGE_FIT_TOL=4;
+function normalizePitch(p){
+ const s=String(p||'').trim().toUpperCase();
+ if(s==='P2.87'||s==='2.87') return 'P2.87';
+ if(s==='P3.47'||s==='3.47') return 'P3.47';
+ return 'P3.47';
+}
+function bootstrapSignageUrl(){
+ const q=new URLSearchParams(location.search);
+ if(q.has('tune')) return;
+ let changed=false;
+ function ensure(k,v){
+  if(!q.has(k)){q.set(k,v);changed=true;}
+ }
+ ensure('fit','0');
+ ensure('viewport','0');
+ ensure('embed','1');
+ if(q.has('pitch')){
+  const np=normalizePitch(q.get('pitch'));
+  if(q.get('pitch')!==np){q.set('pitch',np);changed=true;}
+ }else if(!q.has('w')&&!q.has('h')){
+  ensure('pitch',CONFIG.SIGNAGE_PITCH||'P3.47');
+ }
+ if(!q.has('w')&&!q.has('h')) ensure('inch',String(CONFIG.SIGNAGE_INCH||100));
+ ensure('v',String(LAYOUT_VER));
+ if(changed){
+  const qs=q.toString();
+  history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+location.hash);
+ }
+}
+bootstrapSignageUrl();
+function applySiteTemplate(id){
+ const s=(window.WBGT_SITE_BY_ID||{})[id];
+ if(!s||!window.applyWbgtSiteFields) return false;
+ const f=window.applyWbgtSiteFields(s);
+ CONFIG.SITE_ID=s.id;
+ CONFIG.SITE_NAME=f.site;
+ CONFIG.WBGT_POINT=f.point;
+ CONFIG.RAIN_AREA=f.area;
+ CONFIG.WBGT_PLACE=f.wbgt_place;
+ CONFIG.RAIN_PLACE=f.rain_place;
+ return true;
+}
+function applyConfigFromUrl(){
+ const q=new URLSearchParams(location.search);
+ if(q.has('site_id')) applySiteTemplate(q.get('site_id'));
+ else if(CONFIG.SITE_ID) applySiteTemplate(CONFIG.SITE_ID);
+ if(q.has('site')) CONFIG.SITE_NAME=decodeURIComponent(q.get('site'));
+ if(q.has('pitch')) CONFIG.SIGNAGE_PITCH=normalizePitch(q.get('pitch'));
+ if(q.has('inch')) CONFIG.SIGNAGE_INCH=+q.get('inch');
+ if(q.has('w')) CONFIG.SIGNAGE_W=+q.get('w');
+ if(q.has('h')) CONFIG.SIGNAGE_H=+q.get('h');
+ if(q.has('point')) CONFIG.WBGT_POINT=q.get('point');
+ else if(q.has('wbgt')) CONFIG.WBGT_POINT=q.get('wbgt');
+ if(q.has('area')) CONFIG.RAIN_AREA=q.get('area');
+ if(q.has('wbgt_place')) CONFIG.WBGT_PLACE=decodeURIComponent(q.get('wbgt_place'));
+ if(q.has('rain_place')) CONFIG.RAIN_PLACE=decodeURIComponent(q.get('rain_place'));
+ if(q.has('gas')) CONFIG.GAS_URL=q.get('gas');
+ if(q.has('loop')) CONFIG.LOOP_SEC=Math.max(1,+q.get('loop')||8);
+ if(q.has('fetch')) CONFIG.FETCH_MIN=Math.max(1,+q.get('fetch')||15);
+ if(q.has('timeout')) CONFIG.FETCH_TIMEOUT_MS=Math.max(3000,Math.min(30000,+q.get('timeout')||8000));
+ if(q.has('viewport')){
+  const vp=(q.get('viewport')||'').toLowerCase();
+  CONFIG.SIGNAGE_VIEWPORT_FILL=vp==='stretch'||vp==='fill';
+ }
+ if(q.has('fit')){
+  const fit=(q.get('fit')||'').toLowerCase();
+  if(['0','false','no'].includes(fit)) CONFIG.SIGNAGE_VIEWPORT_FILL=false;
+ }
+}
+applyConfigFromUrl();
+/* P3.47·75インチ（432×288）基準 — 432×288 の比率を実キャンバス幅/高さに直接適用
+   75/100/125インチ・P2.87/P3.47 すべて同じ比例則でスケール */
+const SG_REF_75_W=432;
+const SG_REF_75_H=288;
+const FACE_REF_75_W=SG_REF_75_W;
+const FACE_REF_75_RATIO=0.31; /* P3.47·75" = 432×0.31 ≈ 134px */
+const FACE_P287_75_SIZE=158;  /* P2.87·75"のみ（150→少し大きく） */
+const SG_CAUTION_MSG_P287_75=28; /* P2.87·75" 注意メッセージ基準(px) */
+const P287_75_H=352;
+const SIGNAGE_RES={
+ 'P3.47':{75:[432,288],100:[576,432],125:[720,576]},
+ 'P2.87':{75:[528,352],100:[704,528],125:[880,704]}
+};
+function calcSignageFaceLayout(w,h,inch,pitch){
+ const p287_75=inch===75&&pitch==='P2.87';
+ const ratio=p287_75?(FACE_P287_75_SIZE/528):FACE_REF_75_RATIO;
+ const row=pitch&&SIGNAGE_RES[pitch];
+ const ref=row&&inch&&row[inch]?row[inch]:[SG_REF_75_W,SG_REF_75_H];
+ const refAr=ref[0]/ref[1];
+ const ar=w/h;
+ let faceSize=Math.round(Math.min(w*ratio,h*0.52));
+ if(Math.abs(ar-refAr)>=0.002&&ar>refAr){
+  /* 横長: 見出し用の余白は残しつつ、二重縮小で小さくしすぎない */
+  const k=Math.sqrt(refAr/ar);
+  faceSize=Math.round(faceSize*Math.max(0.84,k));
+ }
+ if(h<=300) faceSize=Math.round(faceSize*0.92);
+ faceSize=Math.min(faceSize,Math.round(w*0.38));
+ const faceRight=Math.round(w*CONFIG.FACE_RIGHT_RATIO);
+ const gap=Math.round(w*0.042);
+ /* 文字領域を最低でも幅の約48%残す。余白不足時は顔を縮小（padを削らない） */
+ const maxPad=Math.round(w*0.50);
+ let faceTextPad=faceSize+faceRight+gap;
+ if(faceTextPad>maxPad){
+  faceSize=Math.max(Math.round(w*0.20), maxPad-faceRight-gap);
+  faceTextPad=faceSize+faceRight+gap;
+ }
+ faceTextPad=Math.max(faceTextPad, faceSize+faceRight+gap);
+ return {faceSize,faceRight,faceTop:CONFIG.FACE_TOP_PCT,faceTextPad};
+}
+let signageFitFn=null;
+let lastSignageLayoutKey='';
+let signageGuardLocked=false;
+function signageLayoutKey(w,h,vpW,vpH,scale){
+ return w+'x'+h+'@'+vpW+'x'+vpH+'@'+(Math.round(scale*1000)/1000);
+}
+function getViewportSize(){
+ const doc=document.documentElement;
+ const vv=window.visualViewport;
+ const w=vv&&vv.width?vv.width:(doc.clientWidth||window.innerWidth);
+ const h=vv&&vv.height?vv.height:(doc.clientHeight||window.innerHeight);
+ return {w:Math.max(1,Math.round(w)),h:Math.max(1,Math.round(h))};
+}
+function getSignageCanvasSize(q,pitch,inch,cw,ch){
+ if(cw>0&&ch>0) return {w:cw,h:ch};
+ const row=SIGNAGE_RES[pitch];
+ const pair=row&&row[inch];
+ return {w:pair?pair[0]:SG_REF_75_W,h:pair?pair[1]:SG_REF_75_H};
+}
+/** キャンバス解像度: URLの w/h → embed時は表示領域いっぱい → pitch/inch テーブル */
+function resolveCanvasSize(q,pitch,inch,cw,ch,vp){
+ const ew=+(q.get('w')||0)||cw;
+ const eh=+(q.get('h')||0)||ch;
+ if(ew>0&&eh>0) return {w:ew,h:eh,source:'explicit'};
+ if(q.get('embed')==='1'&&q.get('table')!=='1'&&vp.w>=320&&vp.h>=240){
+  return {w:vp.w,h:vp.h,source:'viewport'};
+ }
+ const t=getSignageCanvasSize(q,pitch,inch,0,0);
+ return {w:t.w,h:t.h,source:'table'};
+}
+function resolveSignageAutoFit(canvasW,canvasH,vpW,vpH){
+ const tol=SIGNAGE_FIT_TOL;
+ const native=Math.abs(vpW-canvasW)<=tol&&Math.abs(vpH-canvasH)<=tol;
+ const scale=native?1:Math.min(vpW/canvasW,vpH/canvasH);
+ return {
+  mode:native?'native':'fit',
+  scale:Math.max(0.05,scale),
+  vpW,vpH,
+  fittedW:Math.round(canvasW*scale),
+  fittedH:Math.round(canvasH*scale)
+ };
+}
+function isTuneMode(){
+ const q=new URLSearchParams(location.search);
+ if(!q.has('tune')) return false;
+ const t=(q.get('tune')??'1').toLowerCase();
+ return !['0','false','no','off'].includes(t);
+}
+function isDemoPreview(){
+ return new URLSearchParams(location.search).get('demo')==='1';
+}
+function shouldUseFixedCanvas(q){
+ if(q.get('embed')==='1') return true;
+ if(isTuneMode()) return true;
+ if(q.get('canvas')==='fixed') return true;
+ const fit=(q.get('fit')||'').toLowerCase();
+ if(fit==='0'||fit==='false'||fit==='no') return true;
+ if(!isDemoPreview()) return true; /* 本番は常にLED解像度テーブル固定 */
+ return false;
+}
+function shouldUseViewportStretch(q){
+ const vp=(q.get('viewport')||'').toLowerCase();
+ return vp==='stretch'||vp==='fill';
+}
+function signageTier(h){
+ return h<=300?'xs':h<=380?'sm':h<=460?'md':h<=900?'lg':'xl';
+}
+function applySignageCardFit(w,h,pitch,inch){
+ const tier=signageTier(h);
+ const base={xs:1.18,sm:1.22,md:1.26,lg:1.26,xl:1.24}[tier]||1.26;
+ pitch=pitch||document.documentElement.dataset.pitch;
+ inch=inch?+inch:+(document.documentElement.dataset.inch||100);
+ const row=pitch&&SIGNAGE_RES[pitch];
+ const ref=row&&row[inch]?row[inch]:[SG_REF_75_W,SG_REF_75_H];
+ const ar=w/h, refAr=ref[0]/ref[1];
+ let loupe=base;
+ /* loupe は上げすぎない。はみ出し時は guardSignageCardFit に任せる */
+ if(tier==='xl'&&ar>1.55) loupe=1.20;
+ else if(ar>refAr+0.02) loupe=Math.max(1.14,loupe-Math.min(0.03,(ar-refAr)*0.12));
+ document.documentElement.style.setProperty('--sg-card-loupe',String(Math.round(loupe*1000)/1000));
+ document.documentElement.style.setProperty('--sg-card-font-k','1');
+}
+/** pitch/inch 基準解像度のステータス文字サイズ（プレビュー拡大と同じ見え方） */
+function statusNameCharCount(){
+ const body=document.getElementById('wBody');
+ if(body&&(body.classList.contains('wbgt-lv0')||body.classList.contains('wbgt-lv3'))) return 4;
+ return 2;
+}
+function statusMsgWidthDiv(){
+ const body=document.getElementById('wBody');
+ if(body&&body.classList.contains('wbgt-lv4')) return 14;
+ return 10.5;
+}
+function calcRefStatusTextSize(refW,refH,tier,faceTextPad,chars){
+ chars=chars||2;
+ const hr=refH/288;
+ const tierK=tier==='md'?1.06:tier==='lg'?1.10:tier==='xl'?1.14:1;
+ const ideal=Math.min(98*hr*tierK,refH*0.37);
+ const textW=Math.max(refW*0.34,refW*0.934-faceTextPad);
+ const name=Math.min(ideal,textW/(chars===4?4.2:chars)*0.98,110*hr);
+ const msg=Math.min(name*23/98,textW/10.5,30*hr);
+ return {name,msg,textW};
+}
+/** 上段（50fr）に収まるステータス文字の縦予算 */
+function calcStatusTopBudget(h){
+ return h*0.88*(50/78)*0.84;
+}
+function fitStatusBlock(namePx,msgPx,budget){
+ const block=namePx*1.08+msgPx*1.15;
+ if(block<=budget) return {name:namePx,msg:msgPx};
+ const k=budget/block;
+ return {
+  name:Math.max(48,Math.round(namePx*k)),
+  msg:Math.max(14,Math.round(msgPx*k))
+ };
+}
+function applySignageStatusFit(w,h,pitch,inch,canvasSource,nativeFill){
+ document.documentElement.style.setProperty('--sg-status-fit-k','1');
+ const row=SIGNAGE_RES[pitch];
+ const ref=row&&row[inch]?row[inch]:[SG_REF_75_W,SG_REF_75_H];
+ const refW=ref[0],refH=ref[1];
+ const useRefScale=nativeFill&&(canvasSource==='viewport'||canvasSource==='explicit');
+ if(!useRefScale){
+  delete document.documentElement.dataset.statusFit;
+  document.documentElement.style.removeProperty('--sg-status-name-js');
+  document.documentElement.style.removeProperty('--sg-status-msg-js');
+  return;
+ }
+ const refTier=signageTier(refH);
+ const refFace=calcSignageFaceLayout(refW,refH,inch,pitch);
+ const chars=statusNameCharCount();
+ const refText=calcRefStatusTextSize(refW,refH,refTier,refFace.faceTextPad,chars);
+ const refMsgBase=chars===4?calcRefStatusTextSize(refW,refH,refTier,refFace.faceTextPad,2):refText;
+ const curFace=calcSignageFaceLayout(w,h,inch,pitch);
+ const curTextW=Math.max(w*0.34,w*0.934-curFace.faceTextPad);
+ const budget=calcStatusTopBudget(h);
+ const vmax=Math.round(h*0.28);
+ const k=Math.min(h/refH,2.1);
+ const wide=w/Math.max(1,h)>1.55;
+ const charDiv=chars===4?(wide?4.45:4.2):chars;
+ let namePx=Math.min(Math.round(refText.name*k),vmax,Math.round(curTextW/charDiv*0.98));
+ if(chars===4&&wide){
+  /* 4:3基準の4文字縮小を16:9へ持ち越すと小さすぎる。空き幅と上段高さで組む */
+  namePx=Math.min(vmax,Math.round(h*0.26),Math.round(curTextW/charDiv*0.98));
+ }
+ const msgDiv=statusMsgWidthDiv();
+ let msgPx=Math.min(Math.round(refMsgBase.msg*k),Math.round(curTextW/msgDiv));
+ if(chars===4&&wide){
+  msgPx=Math.min(Math.round(namePx*0.40),Math.round(curTextW/8.2),Math.round(h*0.09));
+ }
+ const fitted=fitStatusBlock(namePx,msgPx,budget);
+ namePx=fitted.name;
+ msgPx=fitted.msg;
+ document.documentElement.dataset.statusFit='ref-scale';
+ document.documentElement.style.setProperty('--sg-status-name-js',namePx+'px');
+ document.documentElement.style.setProperty('--sg-status-msg-js',msgPx+'px');
+}
+function textInkRight(el){
+ if(!el) return 0;
+ try{
+  const range=document.createRange();
+  range.selectNodeContents(el);
+  const rects=range.getClientRects();
+  let right=0;
+  for(const rr of rects) right=Math.max(right,rr.right);
+  if(right>0) return right;
+ }catch(e){}
+ const r=el.getBoundingClientRect();
+ return r.left+Math.min(r.width,el.scrollWidth||r.width);
+}
+function statusBlockOverflows(){
+ const top=document.querySelector('#wbgtBoard .wbgt-top');
+ const name=document.getElementById('wName');
+ const msg=document.getElementById('wMsg');
+ const face=document.getElementById('wFaceBox');
+ if(!top||!name||!msg||top.clientHeight<4) return false;
+ const tr=top.getBoundingClientRect();
+ const pad=Math.max(3,tr.height*0.05);
+ const bottom=Math.max(name.getBoundingClientRect().bottom,msg.getBoundingClientRect().bottom);
+ if(bottom>tr.bottom-pad) return true;
+ if(face){
+  const fr=face.getBoundingClientRect();
+  if(fr.width<8) return false;
+  /* 枠幅ではなく描画された文字の右端で判定する（中央寄せの空箱で誤検知しない） */
+  const animPad=Math.max(0,(fr.width||0)*0.08);
+  const gap=Math.max(8,tr.width*0.015)+animPad;
+  if(textInkRight(name)>fr.left-gap) return true;
+  if(textInkRight(msg)>fr.left-gap) return true;
+ }
+ return false;
+}
+function shrinkSignageFaceUntilClear(){
+ const body=document.getElementById('wBody');
+ const face=document.getElementById('wFaceBox');
+ if(!body||!face) return;
+ const s=CONFIG._signage;
+ const base=s?calcSignageFaceLayout(s.w,s.h,s.inch,s.pitch).faceSize:0;
+ const floor=Math.max(72,Math.round((base||face.offsetWidth||120)*0.72));
+ let fw=face.offsetWidth||parseFloat(getComputedStyle(body).getPropertyValue('--face-w'))||0;
+ for(let i=0;i<6&&statusBlockOverflows()&&fw>floor;i++){
+  fw=Math.max(floor,Math.round(fw*0.94));
+  body.style.setProperty('--face-w',fw+'px');
+  face.style.setProperty('width',fw+'px','important');
+  const right=parseFloat(getComputedStyle(body).getPropertyValue('--face-right'))||0;
+  const pad=Math.round(fw+right+(s?s.w*0.028:20));
+  body.style.setProperty('--face-text-pad',pad+'px');
+  document.documentElement.style.setProperty('--face-text-pad',pad+'px');
+ }
+}
+function guardSignageStatusFit(){
+ if(!document.documentElement.classList.contains('signage')) return;
+ const board=document.getElementById('wbgtBoard');
+ if(!board||board.classList.contains('hide')) return;
+ const body=document.getElementById('wBody');
+ const fourChar=body&&(body.classList.contains('wbgt-lv0')||body.classList.contains('wbgt-lv3'));
+ /* 4文字見出しで顔を縮めると点になる。文字サイズは維持し、顔はレイアウトサイズのまま */
+ if(fourChar){
+  document.documentElement.style.setProperty('--sg-status-fit-k','1');
+  return;
+ }
+ let k=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sg-status-fit-k'))||1;
+ const kMin=0.58;
+ for(let i=0;i<18;i++){
+  if(!statusBlockOverflows()) break;
+  k=Math.max(kMin,Math.round((k-0.035)*1000)/1000);
+  document.documentElement.style.setProperty('--sg-status-fit-k',String(k));
+ }
+ if(statusBlockOverflows()) shrinkSignageFaceUntilClear();
+}
+function cardContentOverflows(card){
+ if(card.clientWidth<4||card.clientHeight<4) return false;
+ const cr=card.getBoundingClientRect();
+ const pad=Math.max(3,Math.min(cr.width,cr.height)*0.04);
+ const L=cr.left+pad, R=cr.right-pad, T=cr.top+pad, B=cr.bottom-pad;
+ let bad=false;
+ card.querySelectorAll('.wcard-in,.lbl,.val,.wbgt-badge,.v,.u,.ic').forEach(el=>{
+  const r=el.getBoundingClientRect();
+  if(r.width<0.5&&r.height<0.5) return;
+  if(r.left<L-0.5||r.right>R+0.5||r.top<T-0.5||r.bottom>B+0.5) bad=true;
+ });
+ return bad;
+}
+function guardSignageCardFit(){
+ if(!document.documentElement.classList.contains('signage')) return;
+ const board=document.getElementById('wbgtBoard');
+ if(!board||board.classList.contains('hide')) return;
+ const cards=board.querySelectorAll('.wbgt-cards .wcard');
+ if(!cards.length) return;
+ const tier=document.documentElement.dataset.tier||'md';
+ const kMin=tier==='xl'?0.72:0.62;
+ const kStep=0.02;
+ const loupeMin=1.0;
+ let k=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sg-card-font-k'))||1;
+ let loupe=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sg-card-loupe'))||1.26;
+ for(let i=0;i<32;i++){
+  let bad=false;
+  cards.forEach(c=>{if(cardContentOverflows(c)) bad=true;});
+  if(!bad) break;
+  if(k>kMin){
+   k=Math.max(kMin,Math.round((k-kStep)*100)/100);
+   document.documentElement.style.setProperty('--sg-card-font-k',String(k));
+  }else if(loupe>loupeMin){
+   loupe=Math.max(loupeMin,Math.round((loupe-0.02)*100)/100);
+   document.documentElement.style.setProperty('--sg-card-loupe',String(loupe));
+  }else break;
+ }
+}
+function scheduleGuardSignageOverflow(){
+ if(signageGuardLocked) return;
+ requestAnimationFrame(()=>{
+  guardSignageOverflow();
+  requestAnimationFrame(guardSignageOverflow);
+  signageGuardLocked=true;
+ });
+}
+function guardSignageOverflow(){
+ guardSignageCardFit();
+ guardSignageStatusFit();
+}
+function applySignageAspectCorr(w,h,pitch,inch){
+ const row=pitch&&SIGNAGE_RES[pitch];
+ const ref=row&&inch&&row[inch]?row[inch]:[SG_REF_75_W,SG_REF_75_H];
+ const refAr=ref[0]/ref[1];
+ const ar=w/h;
+ let k=1;
+ if(Math.abs(ar-refAr)>=0.002){
+  k=ar>refAr?Math.sqrt(refAr/ar):Math.sqrt(ar/refAr);
+ }
+ document.documentElement.style.setProperty('--sg-ar',String(ar));
+ document.documentElement.style.setProperty('--sg-ar-k',String(k));
+}
+function applySignageLayout(){
+ const q=new URLSearchParams(location.search);
+ const pitch=normalizePitch(q.get('pitch')||CONFIG.SIGNAGE_PITCH||'P3.47');
+ const inch=+(q.get('inch')||CONFIG.SIGNAGE_INCH||100);
+ const cw=+(q.get('w')||CONFIG.SIGNAGE_W||0);
+ const ch=+(q.get('h')||CONFIG.SIGNAGE_H||0);
+ const fixedCanvas=shouldUseFixedCanvas(q);
+ const viewportStretch=shouldUseViewportStretch(q);
+ const vp=getViewportSize();
+ let w,h,fit,canvasSource='stretch';
+ if(viewportStretch){
+  w=vp.w; h=vp.h;
+  fit={mode:'stretch',scale:1,vpW:vp.w,vpH:vp.h,fittedW:vp.w,fittedH:vp.h};
+ }else{
+  const resolved=resolveCanvasSize(q,pitch,inch,cw,ch,vp);
+  w=resolved.w; h=resolved.h;
+  fit=resolveSignageAutoFit(w,h,vp.w,vp.h);
+  canvasSource=resolved.source;
+ }
+ const nativeFill=!viewportStretch&&fit.mode==='native';
+ const layoutKey=signageLayoutKey(w,h,fit.vpW,fit.vpH,fit.scale);
+ if(layoutKey===lastSignageLayoutKey) return CONFIG._signage;
+ lastSignageLayoutKey=layoutKey;
+ signageGuardLocked=false;
+ CONFIG._signage={pitch,inch,w,h,viewportFill:viewportStretch,fixedCanvas,fit,canvasSource};
+ document.documentElement.classList.add('signage');
+ if(q.get('embed')==='1') document.documentElement.classList.add('embed');
+ document.documentElement.dataset.pitch=pitch;
+ document.documentElement.dataset.inch=String(inch);
+ document.documentElement.dataset.layoutVer=String(LAYOUT_VER);
+ document.documentElement.dataset.canvasMode=viewportStretch?'stretch':fixedCanvas?'fixed':'auto';
+ document.documentElement.dataset.displayMode=fit.mode;
+ document.documentElement.dataset.canvasSource=canvasSource;
+ document.documentElement.dataset.tier=signageTier(h);
+ document.documentElement.style.setProperty('--signage-w',w+'px');
+ document.documentElement.style.setProperty('--signage-h',h+'px');
+ document.documentElement.style.setProperty('--sg-scale-w',String(w/SG_REF_75_W));
+ document.documentElement.style.setProperty('--sg-scale-h',String(h/SG_REF_75_H));
+ applySignageAspectCorr(w,h,pitch,inch);
+ applySignageCardFit(w,h,pitch,inch);
+ const root=document.getElementById('signage-root');
+ document.documentElement.classList.toggle('signage-fill',viewportStretch||nativeFill);
+ document.documentElement.classList.toggle('signage-auto-fit',!viewportStretch&&!nativeFill);
+ document.documentElement.classList.remove('signage-preview','signage-contain','signage-1to1');
+ if(viewportStretch||nativeFill){
+  root.style.width='';
+  root.style.height='';
+  document.documentElement.style.removeProperty('--signage-scale');
+  document.documentElement.style.removeProperty('--signage-fitted-w');
+  document.documentElement.style.removeProperty('--signage-fitted-h');
+ }else{
+  root.style.width=w+'px';
+  root.style.height=h+'px';
+  document.documentElement.classList.add('signage-preview','signage-contain','signage-auto-fit');
+  document.documentElement.style.setProperty('--signage-scale',String(fit.scale));
+  document.documentElement.style.setProperty('--signage-fitted-w',fit.fittedW+'px');
+  document.documentElement.style.setProperty('--signage-fitted-h',fit.fittedH+'px');
+ }
+ let meta=document.querySelector('meta[name="viewport"]');
+ if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}
+ meta.content=viewportStretch?'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no':'width=device-width, initial-scale=1';
+ applyFaceLayout();
+ applySignageStatusFit(w,h,pitch,inch,canvasSource,nativeFill);
+ scheduleGuardSignageOverflow();
+ return CONFIG._signage;
+}
+function initSignage(){
+ signageFitFn=applySignageLayout;
+ applySignageLayout();
+ window.addEventListener('resize',applySignageLayout);
+ window.addEventListener('orientationchange',applySignageLayout);
+ window.addEventListener('pageshow',e=>{if(e.persisted) applySignageLayout();});
+ if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',applySignageLayout);
+ }
+ return CONFIG._signage;
+}
+function refitSignageView(){ if(signageFitFn) signageFitFn(); }
+const TUNE_SPECS=[
+ {id:'bodyPadT',label:'本文 上余白(px)',def:8,min:0,max:80},
+ {id:'bodyPadX',label:'本文 左右余白(px)',def:0,min:0,max:80},
+ {id:'bodyPadB',label:'本文 下余白(px)',def:12,min:0,max:80},
+ {id:'hdrMin',label:'ヘッダー高さ(%)',def:12,min:8,max:30},
+ {id:'hdrPadX',label:'ヘッダー 左右(px)',def:14,min:0,max:60},
+ {id:'hdrPadV',label:'ヘッダー 上下(px)',def:6,min:0,max:40},
+ {id:'nameSize',label:'レベル名(px)',def:72,min:20,max:200},
+ {id:'msgSize',label:'メッセージ(px)',def:28,min:10,max:80},
+ {id:'msgMt',label:'メッセージ上間隔(px)',def:4,min:0,max:40},
+ {id:'faceSize',label:'顔 幅(px)',def:135,min:40,max:600},
+ {id:'faceRight',label:'顔 右余白(px)',def:40,min:0,max:120},
+ {id:'faceTop',label:'顔 縦位置(%)',def:50,min:20,max:80},
+ {id:'faceTextPad',label:'文字右余白(px)',def:185,min:40,max:500},
+ {id:'cardsMt',label:'カード上余白(px)',def:6,min:0,max:40},
+ {id:'cardsGap',label:'カード間隔(px)',def:4,min:0,max:30},
+ {id:'cardV',label:'カード数値(px)',def:32,min:10,max:60},
+ {id:'cardLbl',label:'カードラベル(px)',def:14,min:8,max:28},
+ {id:'barR',label:'バー角丸(px)',def:12,min:0,max:40},
+ {id:'barMarginX',label:'バー左右余白(px)',def:20,min:0,max:60},
+ {id:'bleedB',label:'バー間隔(px)',def:0,min:0,max:20},
+ {id:'wbarN',label:'バー名(px)',def:22,min:8,max:48},
+ {id:'wbarRg',label:'バー範囲(px)',def:18,min:8,max:40},
+ {id:'wbarNActive',label:'注意バー名(px)',def:26,min:8,max:56},
+ {id:'wbarRgActive',label:'注意バー範囲(px)',def:22,min:8,max:48},
+ {id:'cautionFlex',label:'注意バー幅(x10)',def:22,min:10,max:40},
+ {id:'creditBottom',label:'クレジット下(px)',def:4,min:0,max:40}
+];
+function tuneStorageKey(){
+ const s=CONFIG._signage;
+ return s?'wbgt_tune_'+s.pitch+'_'+s.inch:'wbgt_tune_default';
+}
+function tuneDefaults(){
+ const s=CONFIG._signage,h=s?s.h:1080;
+ const d={};
+ TUNE_SPECS.forEach(p=>{d[p.id]=p.def;});
+ if(h<=300){d.nameSize=48;d.msgSize=18;d.wbarN=14;d.wbarRg=11;d.cardV=22;d.cardLbl=11;d.hdrMin=12;}
+ else if(h<=380){d.nameSize=58;d.msgSize=22;d.wbarN=18;d.wbarRg=14;d.cardV=27;d.cardLbl=12;}
+ else if(h<=460){d.nameSize=64;d.msgSize=24;d.wbarN=20;d.wbarRg=16;}
+ return d;
+}
+function applyTune(vals){
+ const m={
+  bodyPadT:'--tune-body-pad-t',bodyPadX:'--tune-body-pad-x',bodyPadB:'--tune-body-pad-b',
+  hdrMin:'--tune-hdr-min',hdrPadX:'--tune-hdr-pad-x',hdrPadV:'--tune-hdr-pad-v',
+  nameSize:'--tune-name-size',msgSize:'--tune-msg-size',msgMt:'--tune-msg-mt',
+  faceSize:'--tune-face-size',faceRight:'--tune-face-right',faceTop:'--tune-face-top',faceTextPad:'--tune-face-text-pad',
+  cardsMt:'--tune-cards-mt',cardsGap:'--tune-cards-gap',cardV:'--tune-card-v',cardLbl:'--tune-card-lbl',
+  barR:'--tune-bar-r',barMarginX:'--tune-bar-margin-x',bleedB:'--tune-bleed-b',
+  wbarN:'--tune-wbar-n',wbarRg:'--tune-wbar-rg',wbarNActive:'--tune-wbar-n-active',wbarRgActive:'--tune-wbar-rg-active',
+  cautionFlex:'--tune-caution-flex',creditBottom:'--tune-credit-bottom'
+ };
+ Object.keys(m).forEach(k=>{document.documentElement.style.setProperty(m[k],String(vals[k]));});
+ applyFaceLayout(vals);
+}
+let faceLayoutOverride=null;
+function syncFaceTextPad(vals){
+ const s=CONFIG._signage;
+ const margin=s?Math.round(s.w*0.02):20;
+ vals.faceTextPad=vals.faceSize+vals.faceRight+margin;
+ return vals;
+}
+function clampFacePos(faceRight,faceTop){
+ const rSpec=TUNE_SPECS.find(p=>p.id==='faceRight');
+ const tSpec=TUNE_SPECS.find(p=>p.id==='faceTop');
+ return {
+  faceRight:Math.max(rSpec.min,Math.min(rSpec.max,faceRight)),
+  faceTop:Math.max(tSpec.min,Math.min(tSpec.max,faceTop))
+ };
+}
+function clientToFacePos(clientX,clientY){
+ const face=document.getElementById('wFaceBox');
+ const top=document.querySelector('.wbgt-top');
+ if(!face||!top) return null;
+ const rect=top.getBoundingClientRect();
+ const faceW=face.offsetWidth;
+ const centerX=clientX-rect.left;
+ const centerY=clientY-rect.top;
+ return clampFacePos(
+  Math.round(rect.width-centerX-faceW/2),
+  Math.round((centerY/rect.height)*100)
+ );
+}
+function initFaceDrag(onMove){
+ const face=document.getElementById('wFaceBox');
+ if(!face||face.dataset.dragInit==='1') return;
+ face.dataset.dragInit='1';
+ document.documentElement.classList.add('face-edit');
+ let selected=false,dragging=false;
+ const select=()=>{selected=true;face.classList.add('face-selected');document.documentElement.classList.add('face-selected');};
+ const deselect=()=>{selected=false;dragging=false;face.classList.remove('face-selected','face-dragging');document.documentElement.classList.remove('face-selected');};
+ const applyPos=pos=>{
+  if(!pos) return;
+  onMove(pos);
+ };
+ face.addEventListener('pointerdown',e=>{
+  if(e.button!==0) return;
+  e.stopPropagation();
+  if(!selected){select();return;}
+  dragging=true;
+  face.classList.add('face-dragging');
+  face.setPointerCapture(e.pointerId);
+  applyPos(clientToFacePos(e.clientX,e.clientY));
+ });
+ face.addEventListener('pointermove',e=>{
+  if(!dragging) return;
+  applyPos(clientToFacePos(e.clientX,e.clientY));
+ });
+ const endDrag=()=>{
+  if(!dragging) return;
+  dragging=false;
+  face.classList.remove('face-dragging');
+ };
+ face.addEventListener('pointerup',endDrag);
+ face.addEventListener('pointercancel',endDrag);
+ document.addEventListener('pointerdown',e=>{
+  if(!face.contains(e.target)) deselect();
+ });
+}
+function applyFaceLayout(vals){
+ const body=document.getElementById('wBody');
+ const face=document.getElementById('wFaceBox');
+ if(!body) return;
+ const s=CONFIG._signage;
+ const layout=vals||faceLayoutOverride;
+ if(layout&&layout.faceSize!=null){
+  body.style.setProperty('--face-w',layout.faceSize+'px');
+  body.style.setProperty('--face-right',layout.faceRight+'px');
+  body.style.setProperty('--face-top',layout.faceTop+'%');
+  body.style.setProperty('--face-text-pad',layout.faceTextPad+'px');
+  document.documentElement.style.setProperty('--face-text-pad',layout.faceTextPad+'px');
+  document.documentElement.style.setProperty('--face-text-pad',layout.faceTextPad+'px');
+  if(face){
+   face.style.setProperty('width',layout.faceSize+'px','important');
+   face.style.setProperty('max-width','none','important');
+  }
+  return;
+ }
+ if(face){face.style.removeProperty('width');face.style.removeProperty('max-width');}
+ if(s){
+  const {faceSize:faceW,faceRight,faceTop,faceTextPad:textPad}=calcSignageFaceLayout(s.w,s.h,s.inch,s.pitch);
+  body.style.setProperty('--face-w',faceW+'px');
+  body.style.setProperty('--face-right',faceRight+'px');
+  body.style.setProperty('--face-top',faceTop+'%');
+  body.style.setProperty('--face-text-pad',textPad+'px');
+  document.documentElement.style.setProperty('--face-text-pad',textPad+'px');
+ }else{
+  const vw=CONFIG.FACE_SIZE_VW,rw=CONFIG.FACE_RIGHT_VW,tp=CONFIG.FACE_TOP_PCT;
+  const padVw=Math.min(vw+rw+3,50);
+  body.style.setProperty('--face-w','clamp(155px,'+vw+'vw,450px)');
+  body.style.setProperty('--face-right',rw+'vw');
+  body.style.setProperty('--face-top',tp+'%');
+  body.style.setProperty('--face-text-pad','clamp(175px,'+padVw+'vw,520px)');
+ }
+}
+function faceLayoutDefaults(){
+ const s=CONFIG._signage,d={};
+ if(s){
+  Object.assign(d,calcSignageFaceLayout(s.w,s.h,s.inch,s.pitch));
+ }else{
+  d.faceSize=240;d.faceRight=72;d.faceTop=CONFIG.FACE_TOP_PCT;d.faceTextPad=340;
+ }
+ return d;
+}
+function openTuneMode(){
+ const q=new URLSearchParams(location.search);
+ q.set('tune','1');
+ q.set('demo','1');
+ q.set('fit','0');
+ if(!q.has('pitch')&&CONFIG.SIGNAGE_PITCH) q.set('pitch',CONFIG.SIGNAGE_PITCH);
+ if(!q.has('inch')&&CONFIG.SIGNAGE_INCH) q.set('inch',String(CONFIG.SIGNAGE_INCH));
+ location.search=q.toString();
+}
+function initTune(){
+ if(!isTuneMode()) return;
+ try{
+ CONFIG.DEMO_MODE=true;
+ document.documentElement.classList.add('tune-active');
+ stopDisplayLoop();
+ setMode('wbgt');
+ const panel=document.getElementById('tune-panel');
+ const fab=document.getElementById('tune-fab');
+ if(!panel) return;
+ panel.setAttribute('aria-hidden','false');
+ panel.classList.remove('tune-hidden');
+ if(fab) fab.addEventListener('click',()=>panel.classList.remove('tune-hidden'));
+ let vals=tuneDefaults();
+ Object.assign(vals,faceLayoutDefaults());
+ try{const saved=localStorage.getItem(tuneStorageKey());if(saved) vals=Object.assign(vals,JSON.parse(saved));}catch(e){}
+ TUNE_SPECS.forEach(p=>{
+  let v=vals[p.id];
+  if(!Number.isFinite(v)) v=p.def;
+  vals[p.id]=Math.max(p.min,Math.min(p.max,v));
+ });
+ if(CONFIG._signage){
+  const h=CONFIG._signage.h;
+  vals.nameSize=Math.min(vals.nameSize,Math.round(h*0.26));
+  vals.msgSize=Math.min(vals.msgSize,Math.round(h*0.08));
+  vals.wbarN=Math.min(vals.wbarN,Math.round(h*0.055));
+  vals.wbarRg=Math.min(vals.wbarRg,Math.round(h*0.045));
+ }
+ let idx=0;
+ const clearFaceSelect=()=>{
+  document.documentElement.classList.remove('face-selected');
+  const face=document.getElementById('wFaceBox');
+  if(face) face.classList.remove('face-selected','face-dragging');
+ };
+ const renderList=()=>{
+  const list=document.getElementById('tuneList');
+  list.innerHTML=TUNE_SPECS.map((p,i)=>'<li class="'+(i===idx?'on':'')+'" data-i="'+i+'">'+p.label+': <span class="val">'+vals[p.id]+'</span></li>').join('');
+  const p=TUNE_SPECS[idx];
+  document.getElementById('tuneCur').innerHTML=p.label+' = <span class="val">'+vals[p.id]+'</span>';
+ };
+ const nudge=(dir,step)=>{
+  clearFaceSelect();
+  const p=TUNE_SPECS[idx],v=vals[p.id]+dir*step;
+  vals[p.id]=Math.max(p.min,Math.min(p.max,v));
+  if(p.id==='faceSize'||p.id==='faceRight'||p.id==='faceTop') syncFaceTextPad(vals);
+  applyTune(vals);
+  renderList();
+ };
+ renderList();
+ applyTune(vals);
+ initFaceDrag(pos=>{
+  vals.faceRight=pos.faceRight;
+  vals.faceTop=pos.faceTop;
+  syncFaceTextPad(vals);
+  applyTune(vals);
+  renderList();
+ });
+ document.getElementById('tuneList').addEventListener('click',e=>{
+  const li=e.target.closest('li[data-i]');
+  if(!li) return;
+  idx=+li.dataset.i;
+  clearFaceSelect();
+  renderList();
+ });
+ document.getElementById('tuneMinus').addEventListener('click',()=>nudge(-1,1));
+ document.getElementById('tunePlus').addEventListener('click',()=>nudge(1,1));
+ const onTuneKey=e=>{
+  if(!document.documentElement.classList.contains('tune-active')) return;
+  if(e.target.matches('input,textarea,select,button')) return;
+  const step=e.shiftKey?10:1;
+  if(e.key==='ArrowUp'){e.preventDefault();nudge(1,step);}
+  else if(e.key==='ArrowDown'){e.preventDefault();nudge(-1,step);}
+  else if(e.key==='ArrowLeft'){e.preventDefault();clearFaceSelect();idx=(idx-1+TUNE_SPECS.length)%TUNE_SPECS.length;renderList();}
+  else if(e.key==='ArrowRight'){e.preventDefault();clearFaceSelect();idx=(idx+1)%TUNE_SPECS.length;renderList();}
+  else if(e.key==='s'||e.key==='S'){e.preventDefault();localStorage.setItem(tuneStorageKey(),JSON.stringify(vals));panel.querySelector('h3').textContent='保存しました';setTimeout(()=>{panel.querySelector('h3').textContent='レイアウト微調整';},800);}
+  else if(e.key==='r'||e.key==='R'){e.preventDefault();vals=tuneDefaults();Object.assign(vals,faceLayoutDefaults());applyTune(vals);renderList();localStorage.removeItem(tuneStorageKey());}
+  else if(e.key==='c'||e.key==='C'){
+   e.preventDefault();
+   const txt='/* '+tuneStorageKey()+' */\n'+JSON.stringify(vals,null,2);
+   navigator.clipboard.writeText(txt).catch(()=>{});
+   panel.querySelector('h3').textContent='コピーしました';
+   setTimeout(()=>{panel.querySelector('h3').textContent='レイアウト微調整';},800);
+  }
+  else if(e.key==='Escape'){e.preventDefault();panel.classList.toggle('tune-hidden');}
+ };
+ window.addEventListener('keydown',onTuneKey,true);
+ }catch(err){
+  console.error('initTune failed:',err);
+  document.documentElement.classList.add('tune-active');
+  const panel=document.getElementById('tune-panel');
+  if(panel){
+   panel.classList.remove('tune-hidden');
+   panel.style.display='block';
+   panel.querySelector('h3').textContent='微調整エラー: '+err.message;
+  }
+ }
+}
+const LIVE = !!CONFIG.GAS_URL;
+const dataStatus={wbgt:false,rain:false};
+const lastGood={wbgt:false,rain:false,rainLoop:false,rainLevel:0,rainUpdated:''};
+function syncLoopStatus(){
+ dataStatus.wbgt=!!lastGood.wbgt;
+ dataStatus.rain=!!lastGood.rainLoop;
+}
+function getLoopScreens(){
+ const s=[];
+ if(dataStatus.wbgt) s.push('wbgt');
+ if(dataStatus.rain) s.push('rain');
+ return s;
+}
+let loopTimer=null;
+let loopScreensKey='';
+let fetchInFlight=false;
+const DATA_CACHE_KEY='wbgt_signage_cache_v1';
+let cacheStore={wbgt:null,rain:null};
+
+function persistDataCache(){
+ try{
+  localStorage.setItem(DATA_CACHE_KEY,JSON.stringify({wbgt:cacheStore.wbgt,rain:cacheStore.rain,ts:Date.now()}));
+ }catch(e){}
+}
+function loadDataCache(){
+ try{
+  const c=JSON.parse(localStorage.getItem(DATA_CACHE_KEY)||'{}');
+  let ok=false;
+  if(c.wbgt&&isFinite(parseFloat(c.wbgt.wbgt))){applyWbgtResult(c.wbgt);cacheStore.wbgt=c.wbgt;ok=true;}
+  if(c.rain&&c.rain.level!=null&&!c.rain.error){applyRainResult(c.rain);cacheStore.rain=c.rain;ok=true;}
+  return ok;
+ }catch(e){return false;}
+}
+function fetchWithTimeout(url,ms,opts){
+ ms=ms||CONFIG.FETCH_TIMEOUT_MS||8000;
+ const ctrl=new AbortController();
+ const timer=setTimeout(()=>ctrl.abort(),ms);
+ return fetch(url,Object.assign({cache:'no-store',signal:ctrl.signal},opts||{}))
+  .finally(()=>clearTimeout(timer));
+}
+function fetchGasJsonp(url,ms){
+ ms=ms||CONFIG.FETCH_TIMEOUT_MS||8000;
+ return new Promise((resolve,reject)=>{
+  const cb='_gasCb'+Date.now()+Math.random().toString(36).slice(2,7);
+  const sep=url.includes('?')?'&':'?';
+  const script=document.createElement('script');
+  const timer=setTimeout(()=>{cleanup();reject(new Error('timeout'));},ms);
+  function cleanup(){clearTimeout(timer);delete window[cb];if(script.parentNode)script.parentNode.removeChild(script);}
+  window[cb]=function(d){cleanup();resolve(d);};
+  script.onerror=function(){cleanup();reject(new Error('jsonp'));};
+  script.src=url+sep+'callback='+cb;
+  document.head.appendChild(script);
+ });
+}
+function fetchGasFast(type,extra){
+ const url=gasUrl(type,extra);
+ const ms=CONFIG.FETCH_TIMEOUT_MS||8000;
+ return Promise.race([
+  fetchGasJsonp(url,ms),
+  fetchWithTimeout(url,ms,{redirect:'follow',mode:'cors'})
+   .then(r=>{if(!r.ok)throw new Error('http');return r.json();})
+ ]);
+}
+
+function wbgtApiNo(point){
+ const n=parseInt(String(point).replace(/\D/g,''),10);
+ if(!isFinite(n)) return NaN;
+ return n>=100000?Math.floor(n/10):n;
+}
+function calcWbgtFromRow(row){
+ const direct=parseFloat(row.wbgt_WBGT||row.wbgt||row.WBGT);
+ if(isFinite(direct)&&direct>=10) return direct;
+ const tw=parseFloat(row.wbgt_Tw),tg=parseFloat(row.wbgt_Tg),ta=parseFloat(row.wbgt_WO||row.wbgt_Ta);
+ if(isFinite(tw)&&isFinite(tg)&&isFinite(ta)) return Math.round((0.7*tw+0.2*tg+0.1*ta)*10)/10;
+ return NaN;
+}
+const JST_TZ='Asia/Tokyo';
+const JST_WEEK=['日','月','火','水','木','金','土'];
+const JST_WEEK_EN={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+let timeOffsetMs=0;
+let timeSyncTimer=null;
+
+function nowMs(){return Date.now()+timeOffsetMs;}
+function jstPartsFromMs(ms){
+ const bag={};
+ new Intl.DateTimeFormat('en-US',{
+  timeZone:JST_TZ,
+  hourCycle:'h23',
+  year:'numeric',
+  month:'2-digit',
+  day:'2-digit',
+  weekday:'short',
+  hour:'2-digit',
+  minute:'2-digit',
+  second:'2-digit'
+ }).formatToParts(new Date(ms)).forEach(p=>{
+  if(p.type!=='literal') bag[p.type]=p.value;
+ });
+ let hour=parseInt(bag.hour,10);
+ if(!isFinite(hour)||hour===24) hour=0;
+ return {
+  year:+bag.year,
+  month:+bag.month,
+  day:+bag.day,
+  hour:hour,
+  minute:+bag.minute,
+  second:+bag.second,
+  weekday:JST_WEEK_EN[bag.weekday]!=null?JST_WEEK_EN[bag.weekday]:0
+ };
+}
+function formatJstDate(p){
+ return p.year+'.'+String(p.month).padStart(2,'0')+'.'+String(p.day).padStart(2,'0')+' ('+JST_WEEK[p.weekday]+')';
+}
+function formatJstHm(p){
+ return String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');
+}
+/** dateTime にタイムゾーンが無ければ +09:00 として UTC ミリ秒へ */
+function parseDateTimeToUtcMs(raw){
+ if(raw==null||raw==='') return NaN;
+ if(typeof raw==='number'&&isFinite(raw)) return raw<1e12?Math.round(raw*1000):raw;
+ let s=String(raw).trim();
+ if(!s) return NaN;
+ if(/^[0-9]+(?:\.[0-9]+)?$/.test(s)){
+  const n=parseFloat(s);
+  return n<1e12?Math.round(n*1000):Math.round(n);
+ }
+ if(/[zZ]$/.test(s)||/[+-]\d{2}:\d{2}$/.test(s)||/[+-]\d{4}$/.test(s)){
+  const t=Date.parse(s);
+  return isFinite(t)?t:NaN;
+ }
+ s=s.replace(' ','T');
+ if(/^\d{4}-\d{2}-\d{2}$/.test(s)) s+='T00:00:00';
+ if(!/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) s+='+09:00';
+ const t=Date.parse(s);
+ return isFinite(t)?t:NaN;
+}
+function fetchTextTimed(url,ms){
+ const ctrl=new AbortController();
+ const timer=setTimeout(()=>ctrl.abort(),ms||5000);
+ return fetch(url,{cache:'no-store',signal:ctrl.signal}).then(r=>{
+  if(!r.ok) throw new Error('http');
+  return r.text();
+ }).finally(()=>clearTimeout(timer));
+}
+async function timeFromCloudflare(){
+ const text=await fetchTextTimed('https://cloudflare.com/cdn-cgi/trace',5000);
+ const m=text.match(/^ts=([0-9.]+)/m);
+ if(!m) throw new Error('ts');
+ const ms=parseDateTimeToUtcMs(m[1]);
+ if(!isFinite(ms)) throw new Error('ts');
+ return ms;
+}
+async function timeFromTimeApi(){
+ const d=JSON.parse(await fetchTextTimed('https://timeapi.io/api/Time/current/zone?timeZone=Asia/Tokyo',5000));
+ const ms=parseDateTimeToUtcMs(d.dateTime||d.dateTimeOffset||d.currentDateTime);
+ if(!isFinite(ms)) throw new Error('timeapi');
+ return ms;
+}
+async function timeFromWorldTime(){
+ const d=JSON.parse(await fetchTextTimed('https://worldtimeapi.org/api/timezone/Asia/Tokyo',5000));
+ if(d.unixtime!=null){
+  const ms=parseDateTimeToUtcMs(d.unixtime);
+  if(isFinite(ms)) return ms;
+ }
+ const ms=parseDateTimeToUtcMs(d.utc_datetime||d.datetime);
+ if(!isFinite(ms)) throw new Error('worldtime');
+ return ms;
+}
+async function timeFromNict(){
+ const urls=['https://ntp-a1.nict.go.jp/cgi-bin/json','https://ntp-b1.nict.go.jp/cgi-bin/json'];
+ let last;
+ for(const url of urls){
+  try{
+   const d=JSON.parse(await fetchTextTimed(url,4000));
+   const ms=parseDateTimeToUtcMs(d.st!=null?d.st:(d.time!=null?d.time:d.timestamp));
+   if(isFinite(ms)) return ms;
+  }catch(e){last=e;}
+ }
+ throw last||new Error('nict');
+}
+async function syncTimeFromNetwork(){
+ const steps=[timeFromCloudflare,timeFromTimeApi,timeFromWorldTime,timeFromNict];
+ for(const fn of steps){
+  try{
+   const utc=await fn();
+   if(!isFinite(utc)) continue;
+   timeOffsetMs=utc-Date.now();
+   clock();
+   return true;
+  }catch(e){}
+ }
+ return false;
+}
+function startTimeSync(){
+ syncTimeFromNetwork();
+ if(timeSyncTimer) clearInterval(timeSyncTimer);
+ timeSyncTimer=setInterval(syncTimeFromNetwork,10*60*1000);
+}
+function formatNowHm(){
+ return formatJstHm(jstPartsFromMs(nowMs()));
+}
+/** 環境省の最新観測時刻（正時・JST）。:30前は前の正時、:30以降は当該正時 */
+function latestObservationSlotHm(now){
+ const ms=now instanceof Date?now.getTime():(now!=null?now:nowMs());
+ const p=jstPartsFromMs(ms);
+ let h=p.hour;
+ if(p.minute<30){h--;if(h<0)h=23;}
+ return String(h).padStart(2,'0')+':00';
+}
+function normalizeAsciiTime(s){
+ return String(s||'').replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/：/g,':').trim();
+}
+/** API時刻文字列 → 正時 "HH:00"（数字のみ） */
+function formatObservationTimeHm(s){
+ s=normalizeAsciiTime(s);
+ if(!s) return '';
+ if(/時現在$/.test(s)){
+  const hm=s.match(/^(\d{1,2})時現在$/);
+  return hm?String(hm[1]).padStart(2,'0')+':00':'';
+ }
+ const dm=s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+ if(dm) return String(dm[4]).padStart(2,'0')+':00';
+ const t=s.match(/(\d{1,2}):(\d{2})/);
+ return t?String(t[1]).padStart(2,'0')+':00':'';
+}
+function formatObservationTimeDisplay(s){
+ return formatObservationTimeHm(s);
+}
+function fmtWbgtTime(s){
+ return formatObservationTimeDisplay(s);
+}
+function getNextFetchTime(){
+ const now=nowMs();
+ const p=jstPartsFromMs(now);
+ const list=[];
+ for(let h=-1;h<=2;h++){
+  for(const min of WBGT_FETCH_SLOTS_MIN){
+   const utc=Date.UTC(p.year,p.month-1,p.day,p.hour+h-9,min,8);
+   if(utc>now) list.push(utc);
+  }
+ }
+ list.sort((a,b)=>a-b);
+ return new Date(list[0]||(now+Math.max(1,CONFIG.FETCH_MIN)*60000));
+}
+function startFetchScheduler(){
+ if(fetchTimer){clearTimeout(fetchTimer);fetchTimer=null;}
+ function arm(){
+  const delay=Math.max(5000,getNextFetchTime().getTime()-nowMs());
+  fetchTimer=setTimeout(()=>{tick();arm();},delay);
+ }
+ tick();
+ arm();
+}
+function wbgtSourceLabel(source){
+ if(source==='measured') return '・実況実測';
+ if(source==='estimate') return '・実況推定';
+ return '';
+}
+function updateWbgtLocSrc(source){
+ if(!CONFIG.SHOW_LOC_SRC){
+  document.querySelectorAll('[data-loc-src]').forEach(el=>{el.style.display='none';});
+  return;
+ }
+ const base=CONFIG.WBGT_PLACE||'環境省';
+ const src=base+wbgtSourceLabel(source);
+ document.querySelectorAll('[data-loc-src]').forEach(el=>{
+  el.style.display='';
+  if(document.getElementById('wbgtBoard')&&!document.getElementById('wbgtBoard').classList.contains('hide'))
+   el.textContent=src;
+ });
+}
+async function fetchWbgtSurveyOne(wbgtNo,dt,from,to){
+ const url='https://www.wbgt.env.go.jp/api/v1/getSurveyData?data_type='+dt+'&location_type=1&wbgt_nos='+wbgtNo+'&date_from='+from+'&date_to='+to;
+ const res=await fetchWithTimeout(url);
+ if(!res.ok) return null;
+ const raw=await res.json();
+ const rows=(raw&&raw.data)||[];
+ let latest=null,latestTs=-1;
+ for(const row of rows){
+  const w=calcWbgtFromRow(row);
+  if(!isFinite(w)) continue;
+  const m=normalizeAsciiTime(row.wbgt_date||'').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  const ts=m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime():0;
+  if(ts>=latestTs){latestTs=ts;latest=row;latest.wbgtCalc=w;}
+ }
+ if(!latest) return null;
+ const temp=parseFloat(latest.wbgt_WO||latest.wbgt_Ta);
+ const tw=parseFloat(latest.wbgt_Tw);
+ let humidity=null;
+ if(isFinite(tw)&&isFinite(temp)&&temp>tw) humidity=Math.max(0,Math.min(100,Math.round(100-(temp-tw)*5)));
+ return{wbgt:latest.wbgtCalc,temp:isFinite(temp)?temp:null,humidity,time:fmtWbgtTime(latest.wbgt_date),source:dt===1?'measured':'estimate',_ts:latestTs};
+}
+async function fetchWbgtSurveyEnv(wbgtNo){
+ const pad=n=>String(n).padStart(2,'0');
+ const now=new Date();
+ const to=now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds());
+ const y=new Date(now.getTime()-86400000);
+ const from=y.getFullYear()+pad(y.getMonth()+1)+pad(y.getDate())+pad(y.getHours())+pad(y.getMinutes())+pad(y.getSeconds());
+ /* 環境省サイト同様: 実況実測(1)を優先、なければ実況推定(0) */
+ const measured=await fetchWbgtSurveyOne(wbgtNo,1,from,to);
+ if(measured){delete measured._ts;return measured;}
+ const estimate=await fetchWbgtSurveyOne(wbgtNo,0,from,to);
+ if(estimate){delete estimate._ts;return estimate;}
+ throw new Error('survey empty');
+}
+async function fetchWbgtCsvEnv(wbgtNo){
+ const yymm=(()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+p(n.getMonth()+1);})();
+ const url='https://www.wbgt.env.go.jp/est15WG/dl/wbgt_'+wbgtNo+'_'+yymm+'.csv';
+ const res=await fetchWithTimeout(url);
+ if(!res.ok) throw new Error('csv http');
+ const text=(await res.text()).replace(/^\uFEFF/,'');
+ const lines=text.split(/\r?\n/);
+ for(let i=lines.length-1;i>=1;i--){
+  const parts=String(lines[i]).trim().split(',');
+  if(parts.length<3) continue;
+  const w=parseFloat(parts[2]);
+  if(!isFinite(w)||w<=0) continue;
+  return{wbgt:w,temp:null,humidity:null,time:fmtWbgtTime(parts[1]),source:'estimate'};
+ }
+ throw new Error('csv empty');
+}
+async function fetchWbgtFromEnv(){
+ const no=wbgtApiNo(CONFIG.WBGT_POINT);
+ if(!isFinite(no)||no<10000) throw new Error('invalid point');
+ try{ return await fetchWbgtSurveyEnv(no); }
+ catch(e1){
+  try{ return await fetchWbgtCsvEnv(no); }
+  catch(e2){ throw new Error('env: '+e1+' / '+e2); }
+ }
+}
+async function fetchWbgtLocalProxy(){
+ const url='/api/wbgt?point='+encodeURIComponent(CONFIG.WBGT_POINT);
+ const res=await fetchWithTimeout(url);
+ if(!res.ok) throw new Error('proxy http');
+ const d=await res.json();
+ if(d.error||!isFinite(parseFloat(d.wbgt))) throw new Error(d.error||'proxy empty');
+ return d;
+}
+async function fetchWbgtPipeline(){
+ try{
+  const d=await fetchGasFast('wbgt',{point:CONFIG.WBGT_POINT});
+  if(d&&!d.error&&isFinite(parseFloat(d.wbgt))) return d;
+ }catch(e){}
+ const host=location.hostname;
+ if(host==='127.0.0.1'||host==='localhost'){
+  try{ return await fetchWbgtLocalProxy(); }catch(e){}
+ }
+ if(CONFIG.WBGT_ENV_FALLBACK) return await fetchWbgtFromEnv();
+ throw new Error('wbgt unavailable');
+}
+function gasUrl(type, extra){
+ const sep=CONFIG.GAS_URL.includes('?')?'&':'?';
+ const q=new URLSearchParams(Object.assign({type},extra||{}));
+ q.set('_',Date.now());
+ return CONFIG.GAS_URL+sep+q.toString();
+}
+
+const FACES = {
+  'safe': 'assets/faces/safe.png',
+  'caution': 'assets/faces/caution.png',
+  'warning': 'assets/faces/warning.png',
+  'severe': 'assets/faces/severe.png',
+  'danger': 'assets/faces/danger.png'
+};
+
+const W_LEVELS=[
+ {name:'ほぼ安全',msg:'適宜水分補給',bg:'#4A90D9',txt:'#fff',face:'safe',anim:'anim-safe'},
+ {name:'注意',msg:'積極的に水分補給',bg:'#FAD24A',txt:'#1a1a1a',face:'caution',anim:'anim-caution'},
+ {name:'警戒',msg:'定期的に休憩',bg:'#F2A91B',txt:'#1a1a1a',face:'warning',anim:'anim-severe'},
+ {name:'厳重警戒',msg:'こまめに休憩・体調確認',bg:'#F47C1B',txt:'#fff',face:'severe',anim:'anim-warning'},
+ {name:'危険',msg:'休憩・水分塩分補給を徹底',bg:'#E5302A',txt:'#fff',face:'danger',anim:'anim-danger'},
+];
+const W_PILLS=[
+ {n:'ほぼ安全',rg:'21未満',c:'#4A90D9',t:'#fff'},
+ {n:'注意',rg:'21～25',c:'#FAD24A',t:'#1a1a1a'},
+ {n:'警戒',rg:'25～28',c:'#F9B233',t:'#1a1a1a'},
+ {n:'厳重警戒',rg:'28～31',c:'#F47C20',t:'#fff'},
+ {n:'危険',rg:'31以上',c:'#E53528',t:'#fff'},
+];
+const W_BADGE=['#4A90D9','#FAD24A','#F9B233','#F47C20','#E53528'];
+function wIdx(w){if(w<21)return 0;if(w<25)return 1;if(w<28)return 2;if(w<31)return 3;return 4;}
+/** 5段バー内のWBGT値位置（%）— 各段の数値レンジに比例 */
+const W_BAR_SEGS=[{lo:15,hi:21},{lo:21,hi:25},{lo:25,hi:28},{lo:28,hi:31},{lo:31,hi:37}];
+function wbgtBarPosPct(w){
+ if(!isFinite(w)) return 50;
+ const idx=wIdx(w);
+ const seg=W_BAR_SEGS[idx];
+ const span=seg.hi-seg.lo||1;
+ const t=Math.max(0,Math.min(1,(w-seg.lo)/span));
+ return ((idx+t)/5)*100;
+}
+function updateWbgtBarPointer(w){
+ const el=document.getElementById('wbgtBarPointer');
+ if(!el) return;
+ if(!isFinite(w)){el.style.display='none';return;}
+ el.style.display='';
+ el.style.setProperty('--wbgt-ptr-pct',wbgtBarPosPct(w)+'%');
+ el.style.left=wbgtBarPosPct(w)+'%';
+}
+const W_DEMO_W=[18,23,26.5,29.5,33];
+function setWbgtLevel(i){
+ const w=W_DEMO_W[i];if(w==null)return;
+ document.getElementById('wS').value=w;
+ wUpdate();
+}
+const wBarEl=document.getElementById('wBar');
+function wbarLabelHtml(p){
+ const sn=p.sn?`<span class="sn">${p.sn}</span>`:'';
+ return `<span class="n"><span class="ln">${p.n}</span>${sn}</span><span class="rg">${p.rg}</span>`;
+}
+W_PILLS.forEach((p,i)=>{
+ const d=document.createElement('div');
+ d.className='wbar';
+ d.id='wbar'+i;
+ d.dataset.idx=String(i);
+ d.innerHTML=wbarLabelHtml(p);
+ wBarEl.appendChild(d);
+});
+const wbgtBarPointer=document.createElement('div');
+wbgtBarPointer.id='wbgtBarPointer';
+wbgtBarPointer.className='wbgt-bar-pointer';
+wbgtBarPointer.setAttribute('aria-hidden','true');
+wBarEl.appendChild(wbgtBarPointer);
+applyWbgtBars(1,23);
+document.getElementById('wBadge').style.background='#FAD24A';
+const wFaceInit=document.getElementById('wFace');
+wFaceInit.src=FACES.caution;
+wFaceInit.className='anim-caution';
+function applyWbgtBars(activeIdx,w){
+ const body=document.getElementById('wBody');
+ body.classList.remove('wbgt-lv0','wbgt-lv1','wbgt-lv2','wbgt-lv3','wbgt-lv4');
+ body.classList.add('wbgt-lv'+activeIdx);
+ wBarEl.className='wbgt-bar';
+ W_PILLS.forEach((p,j)=>{
+  const b=document.getElementById('wbar'+j);
+  const on=j===activeIdx;
+  b.classList.toggle('active',on);
+  b.style.background=p.c;
+  b.style.color=p.t;
+ });
+ if(w!=null) updateWbgtBarPointer(w);
+ refreshSignageStatusOnLevelChange();
+}
+function refreshSignageStatusOnLevelChange(){
+ if(!document.documentElement.classList.contains('signage')) return;
+ const s=CONFIG._signage;
+ if(!s) return;
+ applyFaceLayout();
+ const nativeFill=!s.viewportFill&&s.fit&&s.fit.mode==='native';
+ applySignageStatusFit(s.w,s.h,s.pitch,s.inch,s.canvasSource||'fixed',nativeFill);
+ signageGuardLocked=false;
+ scheduleGuardSignageOverflow();
+}
+function renderWBGT(t,h,w,timeStr){
+ const i=wIdx(w),L=W_LEVELS[i],P=W_PILLS[i];
+ const body=document.getElementById('wBody');
+ body.style.background=P.c;
+ const nm=document.getElementById('wName');nm.textContent=L.name;nm.style.color=P.t;
+ const mg=document.getElementById('wMsg');mg.textContent=L.msg;mg.style.color=P.t;
+ document.getElementById('wT').textContent=(t==null||!isFinite(t))?'−−':t.toFixed(1);
+ document.getElementById('wH').textContent=(h==null||!isFinite(h))?'−−':Math.round(h);
+ document.getElementById('wW').textContent=w.toFixed(1);
+ document.getElementById('wBadge').style.background=P.c;
+ const f=document.getElementById('wFace');f.src=FACES[L.face];f.className=L.anim;f.style.display='';
+ applyWbgtBars(i,w);
+ if(timeStr){document.getElementById('wUpd').textContent=timeStr;}
+}
+// 取得失敗時：推定値を一切出さず「取得不可」のみ（熱中症事故防止の絶対ルール）
+function renderWBGTUnavailable(){
+ document.getElementById('wBody').style.background='#555';
+ const nm=document.getElementById('wName');nm.textContent='取得不可';nm.style.color='#fff';
+ const mg=document.getElementById('wMsg');mg.textContent='データを取得できません';mg.style.color='#fff';
+ document.getElementById('wT').textContent='−−';document.getElementById('wH').textContent='−−';document.getElementById('wW').textContent='−−';
+ document.getElementById('wBadge').style.background='#888';
+ document.getElementById('wFace').style.display='none';
+ document.getElementById('wFace').className='';
+ W_PILLS.forEach((p,j)=>{const b=document.getElementById('wbar'+j);b.classList.remove('active');b.style.background=p.c;b.style.color=p.t;});
+ document.getElementById('wBody').classList.remove('wbgt-lv0','wbgt-lv1','wbgt-lv2','wbgt-lv3','wbgt-lv4');
+ wBarEl.className='wbgt-bar';
+ updateWbgtBarPointer(NaN);
+ document.getElementById('wUpd').textContent='取得不可';
+}
+// デモ（スライダー）
+function wUpdate(){
+ const w=parseFloat(document.getElementById('wS').value),t=parseFloat(document.getElementById('tS').value),h=parseInt(document.getElementById('hS').value);
+ document.getElementById('wV').textContent=w.toFixed(1);document.getElementById('tV').textContent=t.toFixed(1);document.getElementById('hV').textContent=h;
+ renderWBGT(t,h,w,CONFIG.DEMO_MODE?latestObservationSlotHm():undefined);
+}
+// 実データ取得（GAS api.gs → type=all で一括取得）
+function applyWbgtData(d){
+ const w=parseFloat(d.wbgt),t=parseFloat(d.temp),h=parseFloat(d.humidity);
+ if(isFinite(w)) renderWBGT(isFinite(t)?t:null,isFinite(h)?h:null,w,formatObservationTimeDisplay(d.time));
+ else renderWBGTUnavailable();
+}
+function applyRainData(d){
+ const lv=parseInt(d.level,10);
+ if(lv>=1&&lv<=5){rainLevel=lv;rUpdate();}
+ else renderRainUnavailable();
+}
+function applyWbgtResult(d){
+ const w=parseFloat(d.wbgt);
+ if(isFinite(w)){
+  lastGood.wbgt=true;
+  dataStatus.wbgt=true;
+  applyWbgtData(d);
+  if(d.source) updateWbgtLocSrc(d.source);
+  cacheStore.wbgt=d;
+  persistDataCache();
+  return true;
+ }
+ return false;
+}
+function applyRainResult(d){
+ const lv=parseInt(d.level,10);
+ if(!(lv>=1&&lv<=5)) return false;
+ const prevLoop=lastGood.rainLoop;
+ lastGood.rain=true;
+ lastGood.rainLevel=lv;
+ lastGood.rainLoop=lv>=CONFIG.RAIN_LOOP_MIN;
+ dataStatus.rain=lastGood.rainLoop;
+ if(d.updated!=null&&d.updated!==''){rainUpdated=d.updated;lastGood.rainUpdated=d.updated;}
+ else if(lastGood.rainUpdated) rainUpdated=lastGood.rainUpdated;
+ applyRainData(d);
+ cacheStore.rain=d;
+ persistDataCache();
+ if(prevLoop!==lastGood.rainLoop) loopScreensKey='';
+ return true;
+}
+function prefectureCodeFromArea(areaCode){
+ const s=String(areaCode);
+ return s.length>=2?s.slice(0,2)+'0000':s;
+}
+function class10FromArea(areaCode){
+ const s=String(areaCode);
+ return s.length>=6?s.substring(0,2)+'0030':s;
+}
+function findAreaItem(items,code){
+ if(!items) return null;
+ for(const it of items) if(String(it.areaCode)===String(code)) return it;
+ return null;
+}
+function kindToRainLevel(k){
+ if(!k) return 0;
+ const st=String(k.status||'');
+ if(st.indexOf('なし')>=0) return 1;
+ if(st.indexOf('解除')>=0&&st.indexOf('継続')<0) return 0;
+ const blob=JSON.stringify(k);
+ if(blob.indexOf('大雨特別')>=0||blob.indexOf('レベル５')>=0||blob.indexOf('レベル5')>=0) return 5;
+ if(blob.indexOf('大雨危険')>=0||blob.indexOf('レベル４')>=0||blob.indexOf('レベル4')>=0) return 4;
+ if(blob.indexOf('大雨警報')>=0&&blob.indexOf('注意')<0) return 3;
+ if(blob.indexOf('大雨注意')>=0) return 2;
+ const c=String(k.code||'');
+ if(!c) return 0;
+ if(c==='33') return 5;
+ if(c==='39'||c==='40'||c==='41'||c==='42') return 4;
+ if(c==='03') return 3;
+ if(c==='10') return 2;
+ return 0;
+}
+function kindsToRainLevel(kinds){
+ if(!kinds||!kinds.length) return 1;
+ let maxLevel=1;
+ for(const k of kinds) maxLevel=Math.max(maxLevel,kindToRainLevel(k));
+ return maxLevel;
+}
+async function fetchRainLevelR8(areaCode){
+ const code=String(areaCode);
+ const pref=prefectureCodeFromArea(code);
+ const res=await fetchWithTimeout('https://www.jma.go.jp/bosai/warning/data/r8/'+pref+'.json');
+ if(!res.ok) throw new Error('jma r8 '+res.status);
+ const list=await res.json();
+ if(!list.length||!list[0].warning) throw new Error('jma r8 empty');
+ const head=list[0];
+ const w=head.warning;
+ let maxLevel=1;
+ const item20=findAreaItem(w.class20Items,code);
+ if(item20) maxLevel=Math.max(maxLevel,kindsToRainLevel(item20.kinds));
+ if(maxLevel<=1){
+  const item10=findAreaItem(w.class10Items,class10FromArea(code));
+  if(item10) maxLevel=Math.max(maxLevel,kindsToRainLevel(item10.kinds));
+ }
+ return{level:maxLevel,updated:head.reportDatetime||''};
+}
+async function fetchRainFromJma(areaCode){
+ return fetchRainLevelR8(areaCode);
+}
+async function fetchRainLocalProxy(){
+ const url='/api/rain?area='+encodeURIComponent(CONFIG.RAIN_AREA);
+ const res=await fetchWithTimeout(url);
+ if(!res.ok) throw new Error('proxy http');
+ const d=await res.json();
+ if(d.error||d.level==null) throw new Error(d.error||'proxy empty');
+ return d;
+}
+async function fetchRainPipeline(){
+ const extra={area:CONFIG.RAIN_AREA};
+ try{
+  const rain=await fetchGasFast('rain',extra);
+  if(rain&&!rain.error&&rain.level!=null) return rain;
+ }catch(e){}
+ const host=location.hostname;
+ if(host==='127.0.0.1'||host==='localhost'){
+  try{ return await fetchRainLocalProxy(); }catch(e){}
+ }
+ if(CONFIG.RAIN_JMA_FALLBACK) return await fetchRainFromJma(CONFIG.RAIN_AREA);
+ throw new Error('rain unavailable');
+}
+async function fetchAll(){
+ if(!LIVE||fetchInFlight) return;
+ fetchInFlight=true;
+ let wbgtOk=false,rainOk=false;
+ try{
+  const [wbgtRes,rainRes]=await Promise.allSettled([
+   fetchWbgtPipeline(),
+   fetchRainPipeline()
+  ]);
+  if(wbgtRes.status==='fulfilled') wbgtOk=applyWbgtResult(wbgtRes.value);
+  if(rainRes.status==='fulfilled') rainOk=applyRainResult(rainRes.value);
+  if(!wbgtOk&&!lastGood.wbgt) renderWBGTUnavailable();
+  if(!rainOk&&!lastGood.rain) renderRainUnavailable();
+  if(!rainOk) rainUpdated=lastGood.rainUpdated||'';
+ }catch(e){
+  if(!lastGood.wbgt) renderWBGTUnavailable();
+  if(!lastGood.rain) renderRainUnavailable();
+ }finally{
+  fetchInFlight=false;
+  syncLoopStatus();
+  restartDisplayLoop();
+ }
+}
+const R_LEVELS={
+ 1:{name:'早期注意情報',msg:'今後の気象情報に<br>ご注意ください',sub:'急な天候変化に備え最新情報をご確認ください',bg:'#103246',txt:'#fff',face:'caution',anim:'',box:{bodyFill:'#fff',bodyTxt:'#111',border:'transparent',capFill:'#111',capTxt:'#fff'},pub:{fill:'#111',txt:'#fff'}},
+ 2:{name:'大雨注意報',msg:'災害への心構えを<br>高めてください',sub:'屋外作業の安全確認を行ってください',bg:'#F2E700',txt:'#111',face:'warning',anim:'',box:{bodyFill:'#fff',bodyTxt:'#111',border:'#111',capFill:'#111',capTxt:'#fff'},pub:{fill:'#111',txt:'#fff'}},
+ 3:{name:'大雨警報',msg:'危険な場所には<br>近づかないでください',sub:'作業の継続可否を確認してください',bg:'#FF2800',txt:'#fff',face:'warning',anim:'',box:{bodyFill:'transparent',bodyTxt:'#fff',border:'#fff',capFill:'#fff',capTxt:'#FF2800'},pub:{fill:'#fff',txt:'#FF2800'}},
+ 4:{name:'大雨危険警報',msg:'危険な場所から<br>避難してください',sub:'身の安全を最優先してください',bg:'#AA00AA',txt:'#fff',face:'danger',anim:'',box:{bodyFill:'transparent',bodyTxt:'#fff',border:'#fff',capFill:'#fff',capTxt:'#AA00AA'},pub:{fill:'#fff',txt:'#AA00AA'}},
+ 5:{name:'大雨特別警報',msg:'命を守る行動を<br>とってください',sub:'直ちに安全確保を行ってください',bg:'#0C0C0C',txt:'#fff',face:'danger',anim:'',box:{bodyFill:'transparent',bodyTxt:'#fff',border:'#fff',capFill:'#fff',capTxt:'#111'},pub:{fill:'#fff',txt:'#111'}},
+};
+const R_PILLS=[
+ {lv:'レベル1',nm:'早期注意情報',c:'#fff',t:'#111'},
+ {lv:'レベル2',nm:'大雨注意報',c:'#F2E700',t:'#111'},
+ {lv:'レベル3',nm:'大雨警報',c:'#FF2800',t:'#fff'},
+ {lv:'レベル4',nm:'大雨危険警報',c:'#AA00AA',t:'#fff'},
+ {lv:'レベル5',nm:'大雨特別警報',c:'#0C0C0C',t:'#fff'},
+];
+const RAIN_LV_IMG='assets/rain-levels/level-';
+const RAIN_FACES={
+ 1:'assets/rain-faces/lv1.png',
+ 2:'assets/rain-faces/lv2.png',
+ 3:'assets/rain-faces/lv3.png',
+ 4:'assets/rain-faces/lv4.png',
+ 5:'assets/rain-faces/lv5.png',
+};
+let rainLevel=1;
+let rainUpdated='';
+function formatRainReportTime(iso){
+ if(!iso) return '';
+ const d=new Date(iso);
+ if(isNaN(d.getTime())) return '';
+ const pad=n=>String(n).padStart(2,'0');
+ return d.getFullYear()+'年'+pad(d.getMonth()+1)+'月'+pad(d.getDate())+'日'+pad(d.getHours())+'時'+pad(d.getMinutes())+'分更新';
+}
+function updateRainPub(){
+ const pub=document.getElementById('rPub');
+ const state=document.getElementById('rPubState');
+ const updEl=document.getElementById('rPubUpd');
+ const upd=formatRainReportTime(rainUpdated);
+ state.textContent='発表中';
+ updEl.textContent=upd?' '+upd:'';
+ pub.style.display='';
+}
+async function ensureRainUpdated(){
+ if(rainUpdated||!CONFIG.RAIN_JMA_FALLBACK) return;
+ try{
+  const d=await fetchRainFromJma(CONFIG.RAIN_AREA);
+  if(d&&d.updated){
+   rainUpdated=d.updated;
+   lastGood.rainUpdated=d.updated;
+   updateRainPub();
+  }
+ }catch(e){}
+}
+const rBarEl=document.getElementById('rBar');
+R_PILLS.forEach((p,i)=>{const d=document.createElement('div');d.className='rbar';d.id='rbar'+i;d.dataset.idx=String(i);d.innerHTML=`<span class="n">${p.lv}</span><span class="nm">${p.nm}</span>`;rBarEl.appendChild(d);});
+function applyRainLvBoxStyles(L){
+ const box=document.getElementById('rLvBox');
+ const card=box.querySelector('.rain-lv-card');
+ const cap=box.querySelector('.cap');
+ const lvwrap=box.querySelector('.lvwrap');
+ cap.style.background=L.box.capFill;
+ cap.style.color=L.box.capTxt;
+ lvwrap.style.background=L.box.bodyFill;
+ if(card){
+  card.style.border=(L.box.border&&L.box.border!=='transparent')?`2px solid ${L.box.border}`:'none';
+ }
+ box.querySelector('.lv').style.color=L.box.bodyTxt;
+ const num=document.getElementById('rNum');
+ num.style.color=L.box.bodyTxt;
+ num.textContent=rainLevel;
+}
+function pngHasTransparency(img){
+ try{
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(!w||!h) return false;
+  const c=document.createElement('canvas');
+  c.width=w;c.height=h;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(img,0,0);
+  const a=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+  const pts=[[0,0],[w-1,0],[0,h-1],[w-1,h-1],[w>>1,0],[w>>1,h-1]];
+  for(const [x,y] of pts) if(a(x,y)<250) return true;
+  for(let x=0;x<w;x+=Math.max(1,Math.floor(w/10))) if(a(x,h-1)<250) return true;
+  return false;
+ }catch(e){return false;}
+}
+function setRainLvImage(lv){
+ const L=R_LEVELS[lv];
+ const box=document.getElementById('rLvBox');
+ const img=document.getElementById('rLvImg');
+ function showFallback(){box.classList.remove('has-img');box.classList.add('use-fallback');applyRainLvBoxStyles(L);}
+ function showImg(){box.classList.add('has-img');box.classList.remove('use-fallback');}
+ function onReady(){
+  if(!img.naturalWidth){showFallback();return;}
+  if(!pngHasTransparency(img)){showFallback();return;}
+  showImg();
+ }
+ img.onload=onReady;
+ img.onerror=showFallback;
+ img.src=RAIN_LV_IMG+lv+'.png';
+ img.alt='警戒レベル'+lv;
+ if(img.complete){if(img.naturalWidth>0) onReady(); else showFallback();}
+}
+function rUpdate(){
+ const L=R_LEVELS[rainLevel];
+ const area=document.getElementById('rainArea');
+ area.style.background=L.bg;
+ area.style.setProperty('--rain-txt',L.txt);
+ area.style.setProperty('--rain-divider',L.txt);
+ area.classList.toggle('on-dark',rainLevel>=3);
+ area.dataset.rainLv=String(rainLevel);
+ setRainLvImage(rainLevel);
+ const pub=document.getElementById('rPub');pub.style.background=L.pub.fill;pub.style.color=L.pub.txt;updateRainPub();
+ const nm=document.getElementById('rName');nm.textContent=L.name;nm.style.color=L.txt;
+ const mg=document.getElementById('rMsg');mg.innerHTML=L.msg;mg.style.color=L.txt;
+ const sb=document.getElementById('rSub');sb.textContent=L.sub;sb.style.color=L.txt;
+ const f=document.getElementById('rFace');f.src=RAIN_FACES[rainLevel]||FACES[L.face];f.className='';f.style.display='';
+ R_PILLS.forEach((p,i)=>{
+  const b=document.getElementById('rbar'+i);
+  const a=(i+1)===rainLevel;
+  b.classList.toggle('active',a);
+  b.style.background=p.c;
+  b.style.color=p.t;
+ });
+ ensureRainUpdated();
+}
+// 取得失敗時：警戒レベルを推定せず「取得不可」のみ
+function renderRainUnavailable(){
+ const area=document.getElementById('rainArea');
+ area.style.background='#555';
+ area.style.setProperty('--rain-txt','#fff');
+ area.style.setProperty('--rain-divider','#fff');
+ area.classList.add('on-dark');
+ const box=document.getElementById('rLvBox');
+ document.getElementById('rLvImg').removeAttribute('src');
+ box.classList.remove('has-img');
+ box.classList.add('use-fallback');
+ const card=box.querySelector('.rain-lv-card');
+ if(card) card.style.border='none';
+ const lvwrap=box.querySelector('.lvwrap');
+ lvwrap.style.background='transparent';
+ box.querySelector('.lv').style.color='#fff';
+ document.getElementById('rNum').style.color='#fff';
+ const cap=box.querySelector('.cap');cap.style.background='#888';cap.style.color='#fff';
+ document.getElementById('rNum').textContent='−';
+ const pub=document.getElementById('rPub');pub.style.background='#888';pub.style.color='#fff';
+ document.getElementById('rPubState').textContent='取得不可';
+ document.getElementById('rPubUpd').textContent='';
+ document.getElementById('rName').textContent='取得不可';document.getElementById('rName').style.color='#fff';
+ document.getElementById('rMsg').innerHTML='データを取得できません';document.getElementById('rMsg').style.color='#fff';
+ document.getElementById('rSub').textContent='';
+ document.getElementById('rFace').style.display='none';
+ document.getElementById('rFace').className='';
+ R_PILLS.forEach((p,i)=>{const b=document.getElementById('rbar'+i);b.classList.remove('active');b.style.background=p.c;b.style.borderColor='transparent';b.style.color=p.t;});
+}
+function setRain(n){rainLevel=n;rUpdate();if(CONFIG.DEMO_MODE){dataStatus.rain=n>=CONFIG.RAIN_LOOP_MIN;restartDisplayLoop();}}
+function updateLocBadge(mode){
+ const src=(mode==='wbgt'?CONFIG.WBGT_PLACE:CONFIG.RAIN_PLACE)||'';
+ document.querySelectorAll('[data-loc-site]').forEach(el=>{el.textContent=CONFIG.SITE_NAME||'';});
+ document.querySelectorAll('[data-loc-src]').forEach(el=>{
+  if(!CONFIG.SHOW_LOC_SRC){el.style.display='none';return;}
+  el.style.display='';
+  el.textContent=src;
+ });
+}
+function setMode(m){const w=(m==='wbgt');
+ document.getElementById('wbgtBoard').classList.toggle('hide',!w);
+ document.getElementById('rainBoard').classList.toggle('hide',w);
+ document.getElementById('wbgtCtl').classList.toggle('hide',!w);
+ document.getElementById('rainCtl').classList.toggle('hide',w);
+ document.getElementById('modeWbgt').classList.toggle('on',w);
+ document.getElementById('modeRain').classList.toggle('on',!w);
+ updateLocBadge(m);
+ if(!w) rUpdate();
+}
+function stopDisplayLoop(){
+ if(loopTimer){clearTimeout(loopTimer);loopTimer=null;}
+}
+function startDisplayLoop(screens){
+ const sec=Math.max(1,CONFIG.LOOP_SEC||8)*1000;
+ let idx=0;
+ function step(){
+  setMode(screens[idx]);
+  if(screens.length<2) return;
+  loopTimer=setTimeout(()=>{
+   idx=(idx+1)%screens.length;
+   step();
+  },sec);
+ }
+ step();
+}
+function restartDisplayLoop(){
+ if(document.documentElement.classList.contains('tune-active')) return;
+ if(CONFIG.PIN_MODE){
+  stopDisplayLoop();
+  loopScreensKey='';
+  setMode(CONFIG.PIN_MODE);
+  return;
+ }
+ syncLoopStatus();
+ const screens=getLoopScreens();
+ const key=screens.join(',');
+ if(screens.length===0){
+  stopDisplayLoop();
+  loopScreensKey='';
+  setMode(CONFIG.DEFAULT_MODE==='rain'?'rain':'wbgt');
+  return;
+ }
+ if(screens.length===1){
+  stopDisplayLoop();
+  loopScreensKey=key;
+  setMode(screens[0]);
+  return;
+ }
+ if(key===loopScreensKey&&loopTimer) return;
+ stopDisplayLoop();
+ loopScreensKey=key;
+ startDisplayLoop(screens);
+}
+function clock(){
+ const p=jstPartsFromMs(nowMs());
+ const d=formatJstDate(p);
+ const t=formatJstHm(p);
+ document.getElementById('wDate').textContent=d;document.getElementById('wClock').textContent=t;
+ if(CONFIG.DEMO_MODE) document.getElementById('wUpd').textContent=latestObservationSlotHm();
+ document.getElementById('rDate').textContent=d;document.getElementById('rClock').textContent=t;
+}
+function tick(){ fetchAll(); }
+
+function initApp(){
+ if(CONFIG.DEMO_MODE) document.documentElement.classList.add('demo-active');
+ if(!document.documentElement.classList.contains('tune-active')) applyFaceLayout();
+ if(!CONFIG.DEMO_MODE){
+  document.body.classList.add('prod');
+  document.getElementById('gear').classList.add('hide');
+  document.getElementById('demo').classList.add('hide');
+ }
+ setInterval(clock,1000);
+ clock();
+ startTimeSync();
+ updateLocBadge(CONFIG.DEFAULT_MODE==='rain'?'rain':'wbgt');
+ if(CONFIG.DEMO_MODE){
+  const q=new URLSearchParams(location.search);
+  const pin=q.get('mode');
+  if(pin==='rain'||pin==='wbgt') CONFIG.PIN_MODE=pin;
+  const lv=q.get('level');
+  if(lv!=null&&/^[0-4]$/.test(lv)) document.getElementById('wS').value=W_DEMO_W[+lv];
+  const rlv=q.get('rain');
+  if(rlv!=null&&/^[1-5]$/.test(rlv)) setRain(+rlv);
+  if(CONFIG.PIN_MODE==='rain'){
+   dataStatus.wbgt=false;
+   dataStatus.rain=true;
+   setMode('rain');
+  }else if(CONFIG.PIN_MODE==='wbgt'){
+   dataStatus.wbgt=true;
+   dataStatus.rain=false;
+   setMode('wbgt');
+  }
+  ['wS','tS','hS'].forEach(id=>document.getElementById(id).addEventListener('input',wUpdate));
+  wUpdate();
+  rUpdate();
+  if(!document.documentElement.classList.contains('tune-active')){
+   let demoFace=Object.assign(faceLayoutDefaults(),faceLayoutOverride||{});
+   initFaceDrag(pos=>{
+    demoFace.faceSize=demoFace.faceSize||document.getElementById('wFaceBox').offsetWidth;
+    demoFace.faceRight=pos.faceRight;
+    demoFace.faceTop=pos.faceTop;
+    syncFaceTextPad(demoFace);
+    faceLayoutOverride=demoFace;
+    applyFaceLayout(demoFace);
+   });
+  }
+  dataStatus.wbgt=true;
+  dataStatus.rain=rainLevel>=CONFIG.RAIN_LOOP_MIN;
+  restartDisplayLoop();
+ }else if(LIVE){
+  const hadCache=loadDataCache();
+  if(!hadCache){
+   renderWBGTUnavailable();
+   renderRainUnavailable();
+  }
+  setMode(CONFIG.DEFAULT_MODE==='rain'?'rain':'wbgt');
+  startFetchScheduler();
+ }else{
+  renderWBGTUnavailable();
+  renderRainUnavailable();
+ }
+}
+if(new URLSearchParams(location.search).get('demo')==='1') CONFIG.DEMO_MODE=true;
+initSignage();
+refitSignageView();
+initTune();
+initApp();
+
+/* 気象業務法：データ提供元クレジット（法令上必須。CONFIG.SHOW_CREDITで制御） */
+if(CONFIG.SHOW_CREDIT){
+  const c=document.createElement('div');
+  c.id='signage-credit';
+  c.textContent='データ提供：気象庁、環境省';
+  c.style.cssText='bottom:4px;left:50%;transform:translateX(-50%);z-index:5;font-size:10px;padding:2px 10px;border-radius:6px 6px 0 0;background:rgba(0,0,0,0.4);color:#fff;opacity:0.7;pointer-events:none;font-family:inherit;white-space:nowrap;';
+  if(document.documentElement.classList.contains('signage')){
+   c.style.position='absolute';
+   document.getElementById('signage-root').appendChild(c);
+  }else{
+   c.style.cssText='position:fixed;'+c.style.cssText;
+   document.body.appendChild(c);
+  }
+}
+</script>
+</body>
+</html>
