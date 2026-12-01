@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>気象コンテンツ管理</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/hub-admin.css?v=20261201m">
+</head>
+<body class="hub">
+  <div class="hub-app">
+    <header class="hub-top">
+      <div class="hub-brand">
+        <h1>気象コンテンツ管理</h1>
+      </div>
+      <div class="hub-search">
+        <span class="hub-search-label">公開URL</span>
+        <code id="public-url"></code>
+        <button type="button" id="btn-copy-url" class="btn-text">コピー</button>
+      </div>
+      <div class="hub-top-actions">
+        <button type="button" id="btn-open" class="btn-ghost">本番URLを開く</button>
+        <button type="button" id="btn-native-admin" class="btn-ghost">各管理画面</button>
+        <a class="btn-ghost" id="btn-list" href="./index.html">URL一覧</a>
+      </div>
+    </header>
+
+    <div class="hub-workspace">
+      <aside class="hub-left" aria-label="選択">
+        <div class="left-crumb" id="area-crumb"></div>
+
+        <div class="left-block">
+          <div class="left-title">カテゴリ</div>
+          <nav class="side-nav side-nav-row" id="category-nav"></nav>
+        </div>
+
+        <div class="left-block">
+          <div class="left-title">コンテンツ</div>
+          <nav class="side-nav side-nav-row" id="content-nav"></nav>
+        </div>
+
+        <div class="left-block" id="orient-block" hidden>
+          <div class="left-title">向き</div>
+          <nav class="side-nav side-nav-row" id="orient-nav">
+            <button type="button" class="side-link is-active" data-orient="landscape">横</button>
+            <button type="button" class="side-link" data-orient="portrait">縦</button>
+          </nav>
+        </div>
+
+        <section class="jma-board" aria-label="地域">
+          <div class="area-board" id="side-area"></div>
+        </section>
+
+        <section class="jma-place" aria-label="場所">
+          <div class="place-label" id="place-label">地名（市町村）</div>
+          <div class="place-board-body" id="place-board"></div>
+        </section>
+
+        <div class="side-meta">
+          <div class="side-meta-label">データ基盤</div>
+          <div class="side-meta-value" id="jma-label">気象庁</div>
+          <p class="side-note">Weather-Contents-2D：既存本番URLは凍結。デザインは現行に沿います。</p>
+        </div>
+      </aside>
+
+      <section class="hub-right" aria-label="プレビュー">
+        <div class="preview-bar">
+          <h2 id="main-title">観測情報（アメダス）</h2>
+          <div class="place-note" id="place-note"></div>
+        </div>
+        <div class="preview-frame-wrap">
+          <div class="preview-caption">プレビュー</div>
+          <iframe id="preview-frame" title="サイネージプレビュー" loading="lazy"></iframe>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="toast" hidden></div>
+  <script type="module" src="js/hub-admin.js?v=20261201m"></script>
+</body>
+</html>

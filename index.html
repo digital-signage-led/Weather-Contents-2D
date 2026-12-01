@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather-Contents-2D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #122033;
+      --muted: #4a5d73;
+      --line: #c9d5e6;
+      --blue: #0a2f7a;
+      --bg: #f3f6fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans JP", "Yu Gothic UI", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, #e8f1ff 0%, var(--bg) 40%, #fff 100%);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--blue);
+    }
+    .lead { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin: 0 0 16px;
+      box-shadow: 0 1px 2px rgba(20, 40, 70, 0.06);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      font-weight: 800;
+      border-left: 4px solid var(--blue);
+      padding-left: 10px;
+    }
+    code, pre {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 13px;
+    }
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: #0e1520;
+      color: #e8eef7;
+      border-radius: 8px;
+      overflow: auto;
+    }
+    a.btn {
+      display: inline-block;
+      margin: 4px 8px 4px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    a.btn.ghost {
+      background: #fff;
+      color: var(--blue);
+      border: 1px solid var(--line);
+    }
+    ul { margin: 8px 0 0; padding-left: 1.2em; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Weather-Contents-2D</h1>
+    <p class="lead">気象サイネージ一式の新規プラットフォーム。デザインは現行のまま、サーバー公開と気象コンテンツ管理を一体化します。</p>
+
+    <div class="card">
+      <h2>入口</h2>
+      <a class="btn" href="./admin.html">気象コンテンツ管理を開く</a>
+      <a class="btn ghost" href="./docs/architecture.md">アーキテクチャ</a>
+      <a class="btn ghost" href="./docs/roadmap.md">ロードマップ</a>
+    </div>
+
+    <div class="card">
+      <h2>公開フロー</h2>
+      <pre>GitHub（ソース・版管理）
+  ↓ push で自動公開
+クラウドサーバー
+  ⇅
+共通データベース</pre>
+    </div>
+
+    <div class="card">
+      <h2>コンテンツ枠</h2>
+      <ul>
+        <li><code>contents/amedas</code> … 観測（気温・降水・風）</li>
+        <li><code>contents/weather</code> … 今日／明日／週間</li>
+        <li><code>contents/rain</code> … 雨雲レーダー</li>
+        <li><code>contents/kikikuru</code> … キキクル</li>
+        <li><code>contents/wbgt</code> … 暑さ指数</li>
+        <li><code>contents/disaster</code> … 防災情報</li>
+      </ul>
+      <p style="margin:12px 0 0;color:var(--muted);font-size:13px;">既存の個別フォルダ公開URLは凍結。切替は準備完了後に明示的に行います。</p>
+    </div>
+  </main>
+</body>
+</html>
