@@ -7,14 +7,14 @@ import {
   getCategory,
   getContent,
   resolveArea
-} from "./catalog.js";
+} from "./catalog.js?v=20261202f";
 import { AMEDAS_PLACES } from "./amedas-places.js";
 import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
 
 const $ = (id) => document.getElementById(id);
 const GOJUON_ORDER = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "他"];
 
-const RESOLUTION_CATEGORIES = new Set(["amedas", "rain", "disaster", "kikikuru"]);
+const RESOLUTION_CATEGORIES = new Set(["amedas", "rain", "snow", "disaster", "kikikuru"]);
 const RESOLUTIONS = [
   { id: "1920x1080", label: "1920×1080（横16:9）" },
   { id: "728x620", label: "728×620（横7:6）" }
