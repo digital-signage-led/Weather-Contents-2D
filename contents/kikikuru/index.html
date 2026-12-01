@@ -54,6 +54,33 @@
       <div class="map-attribution" id="attr">市区町村界 ／ キキクル © 気象庁</div>
     </article>
   </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var compact = q.get("res") === "728x620" || q.get("res") === "620x728";
+      var DESIGN_W = compact ? 728 : 1920;
+      var DESIGN_H = compact ? 620 : 1080;
+      var screen = document.querySelector(".led-screen");
+      if (!screen) return;
+      screen.classList.toggle("is-compact", compact);
+      screen.classList.toggle("is-portrait", compact);
+      screen.dataset.resolution = compact ? "728x620" : "1920x1080";
+      screen.style.width = DESIGN_W + "px";
+      screen.style.height = DESIGN_H + "px";
+      function fit() {
+        var w = window.innerWidth || DESIGN_W;
+        var h = window.innerHeight || DESIGN_H;
+        var scale = Math.min(w / DESIGN_W, h / DESIGN_H);
+        screen.style.position = "absolute";
+        screen.style.left = "0";
+        screen.style.top = "0";
+        screen.style.transformOrigin = "0 0";
+        screen.style.transform = "translate(" + ((w - DESIGN_W * scale) / 2) + "px," + ((h - DESIGN_H * scale) / 2) + "px) scale(" + scale + ")";
+      }
+      fit();
+      window.addEventListener("resize", fit);
+    })();
+  </script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="js/config.js?v=status2"></script>
   <script src="js/prefectures.js?v=status2"></script>

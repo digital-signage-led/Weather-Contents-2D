@@ -11,7 +11,7 @@
 </head>
 <body>
   <div id="app">
-    <article class="led-screen is-compact is-portrait" data-ready="1" data-content="rain" data-resolution="728x620">
+    <article class="led-screen" data-ready="1" data-content="rain">
       <header class="led-header">
         <div class="led-title-bar">
           <h1 class="led-title">東京都｜雨雲レーダー</h1>
@@ -66,8 +66,9 @@
   <script>
     (function () {
       var q = new URLSearchParams(location.search);
-      var DESIGN_W = 728;
-      var DESIGN_H = 620;
+      var compact = q.get("res") !== "1920x1080";
+      var DESIGN_W = compact ? 728 : 1920;
+      var DESIGN_H = compact ? 620 : 1080;
       var title = document.querySelector(".led-title");
       var point = document.querySelector(".led-point");
       var area = document.querySelector("[data-panel-area]");
@@ -77,6 +78,9 @@
         if (area) area.textContent = q.get("point");
       }
       var screen = document.querySelector(".led-screen");
+      screen.classList.toggle("is-compact", compact);
+      screen.classList.toggle("is-portrait", compact);
+      screen.dataset.resolution = compact ? "728x620" : "1920x1080";
       screen.style.width = DESIGN_W + "px";
       screen.style.height = DESIGN_H + "px";
       function fit() {

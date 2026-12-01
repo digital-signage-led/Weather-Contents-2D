@@ -303,6 +303,111 @@ html.is-boot #boot-status { display: flex; }
   font-weight: 700;
 }
 
+/* 728×620 横（約7:6） */
+.led-screen.is-compact,
+.led-screen.is-portrait {
+  width: 728px;
+  height: 620px;
+}
+
+.led-screen.is-compact .led-header,
+.led-screen.is-portrait .led-header {
+  padding: 6px 8px 0;
+}
+
+.led-screen.is-compact .led-title-bar,
+.led-screen.is-compact .led-sub-bar,
+.led-screen.is-portrait .led-title-bar,
+.led-screen.is-portrait .led-sub-bar {
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.led-screen.is-compact .led-title,
+.led-screen.is-portrait .led-title {
+  font-size: 22px;
+}
+
+.led-screen.is-compact .led-stamp,
+.led-screen.is-compact .led-point,
+.led-screen.is-portrait .led-stamp,
+.led-screen.is-portrait .led-point {
+  font-size: 14px;
+}
+
+.led-screen.is-compact .status,
+.led-screen.is-portrait .status {
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.led-screen.is-compact .led-body,
+.led-screen.is-portrait .led-body {
+  grid-template-columns: minmax(0, 1.2fr) 220px;
+  gap: 8px;
+  padding: 8px 8px 4px;
+}
+
+.led-screen.is-compact .info-panel,
+.led-screen.is-portrait .info-panel {
+  width: auto;
+  border-radius: 10px;
+  padding: 10px;
+  gap: 8px;
+}
+
+.led-screen.is-compact .panel-area,
+.led-screen.is-portrait .panel-area {
+  font-size: 24px;
+}
+
+.led-screen.is-compact .wx-hint,
+.led-screen.is-portrait .wx-hint {
+  font-size: 14px;
+}
+
+.led-screen.is-compact .type-chip,
+.led-screen.is-portrait .type-chip {
+  padding: 6px 4px;
+  font-size: 13px;
+}
+
+.led-screen.is-compact .section-label,
+.led-screen.is-portrait .section-label {
+  font-size: 13px;
+}
+
+.led-screen.is-compact .legend-step,
+.led-screen.is-portrait .legend-step {
+  gap: 6px;
+  font-size: 14px;
+}
+
+.led-screen.is-compact .legend-step i,
+.led-screen.is-portrait .legend-step i {
+  width: 22px;
+  height: 16px;
+  flex-basis: 22px;
+}
+
+.led-screen.is-compact .time-grid,
+.led-screen.is-portrait .time-grid {
+  font-size: 11px;
+}
+
+.led-screen.is-compact .time-grid strong,
+.led-screen.is-portrait .time-grid strong {
+  font-size: 14px;
+}
+
+.led-screen.is-compact .map-attribution,
+.led-screen.is-portrait .map-attribution {
+  padding: 0 8px 4px;
+  font-size: 10px;
+}
+
 @keyframes title-swap {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }

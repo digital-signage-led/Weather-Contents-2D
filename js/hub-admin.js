@@ -14,13 +14,32 @@ import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
 const $ = (id) => document.getElementById(id);
 const GOJUON_ORDER = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "他"];
 
+const RESOLUTION_CATEGORIES = new Set(["amedas", "rain", "disaster", "kikikuru"]);
+const RESOLUTIONS = [
+  { id: "1920x1080", label: "1920×1080（横16:9）" },
+  { id: "728x620", label: "728×620（横7:6）" }
+];
+
 const state = {
   categoryId: "amedas",
   contentId: "amedas_temp",
   areaSlug: "tokyo",
   placeId: "",
-  orient: "landscape"
+  orient: "landscape",
+  resolution: "1920x1080"
 };
+
+function supportsResolution(categoryId = currentCategory().id) {
+  return RESOLUTION_CATEGORIES.has(categoryId);
+}
+
+function normalizeResolution(value) {
+  return value === "728x620" || value === "620x728" ? "728x620" : "1920x1080";
+}
+
+function currentResolutionLabel() {
+  return RESOLUTIONS.find((item) => item.id === state.resolution)?.label || RESOLUTIONS[0].label;
+}
 
 function supportsOrient() {
   return currentCategory().id === "weather";
@@ -129,6 +148,7 @@ function pageUrl() {
   params.set("area", state.areaSlug);
   if (state.placeId) params.set("place", state.placeId);
   if (supportsOrient() && state.orient === "portrait") params.set("orient", "portrait");
+  if (supportsResolution()) params.set("res", state.resolution);
   return `${location.origin}${location.pathname}?${params.toString()}`;
 }
 
@@ -160,6 +180,16 @@ function renderOrientNav() {
     <button type="button" class="side-link${state.orient === "landscape" ? " is-active" : ""}" data-orient="landscape">横</button>
     <button type="button" class="side-link${state.orient === "portrait" ? " is-active" : ""}" data-orient="portrait">縦</button>
   `;
+}
+
+function renderResolutionNav() {
+  const block = $("resolution-block");
+  const show = supportsResolution();
+  block.hidden = !show;
+  if (!show) return;
+  $("resolution-nav").innerHTML = RESOLUTIONS.map((item) => `
+    <button type="button" class="side-link${item.id === state.resolution ? " is-active" : ""}" data-resolution="${item.id}">${item.label}</button>
+  `).join("");
 }
 
 function renderSideArea() {
@@ -226,8 +256,8 @@ function renderCrumb() {
   const orientChip = supportsOrient()
     ? `<span class="crumb-sep">/</span><span class="crumb-place">${state.orient === "portrait" ? "縦" : "横"}</span>`
     : "";
-  const resolutionChip = category.id === "rain"
-    ? `<span class="crumb-sep">/</span><span class="crumb-place">728×620</span>`
+  const resolutionChip = supportsResolution()
+    ? `<span class="crumb-sep">/</span><span class="crumb-place">${currentResolutionLabel()}</span>`
     : "";
   $("area-crumb").innerHTML = `
     <span class="crumb-place">${category.name}</span>
@@ -250,8 +280,8 @@ function renderNote() {
   const orientLabel = supportsOrient()
     ? `｜${state.orient === "portrait" ? "縦" : "横"}`
     : "";
-  const resolutionLabel = category.id === "rain" ? "｜728×620" : "";
-  $("place-note").textContent = `${area.name}｜${place?.label || place?.name || ""}｜${content.name}${orientLabel}${resolutionLabel}`;
+  const resolutionText = supportsResolution() ? `｜${currentResolutionLabel()}` : "";
+  $("place-note").textContent = `${area.name}｜${place?.label || place?.name || ""}｜${content.name}${orientLabel}${resolutionText}`;
   $("jma-label").textContent = category.jma;
 }
 
@@ -285,7 +315,7 @@ function previewSrc() {
     params.set("title", title);
     params.set("point", point);
     params.set("kicker", content.name);
-    if (category.id === "rain") params.set("res", "728x620");
+    if (supportsResolution()) params.set("res", state.resolution);
   }
   return `contents/${category.id}/?${params.toString()}`;
 }
@@ -307,6 +337,7 @@ function syncBrowserUrl() {
   params.set("area", state.areaSlug);
   if (state.placeId) params.set("place", state.placeId);
   if (supportsOrient() && state.orient === "portrait") params.set("orient", "portrait");
+  if (supportsResolution()) params.set("res", state.resolution);
   const next = `${location.pathname}?${params.toString()}`;
   if (`${location.pathname}${location.search}` !== next) {
     history.replaceState(null, "", next);
@@ -320,6 +351,7 @@ function renderAll() {
   renderCategoryNav();
   renderContentNav();
   renderOrientNav();
+  renderResolutionNav();
   renderSideArea();
   renderPlaceBoard();
   renderCrumb();
@@ -348,15 +380,26 @@ function readUrlState() {
   state.placeId = params.get("place") || params.get("city") || params.get("point") || "";
   const orient = params.get("orient") || "";
   state.orient = orient === "portrait" || orient === "vertical" || orient === "tate" ? "portrait" : "landscape";
+  const res = params.get("res") || params.get("resolution") || "";
+  if (res) state.resolution = normalizeResolution(res);
+  else state.resolution = state.categoryId === "rain" ? "728x620" : "1920x1080";
 }
 
 function selectCategory(id) {
+  const previous = state.categoryId;
   const category = getCategory(id);
   state.categoryId = category.id;
   state.contentId = category.contents[0].id;
   state.areaSlug = areasFor(category, state.contentId)[0]?.slug || "tokyo";
   state.placeId = "";
   if (category.id !== "weather") state.orient = "landscape";
+  if (category.id === "rain") state.resolution = "728x620";
+  else if (supportsResolution(category.id) && !supportsResolution(previous)) state.resolution = "1920x1080";
+  renderAll();
+}
+
+function selectResolution(id) {
+  state.resolution = normalizeResolution(id);
   renderAll();
 }
 
@@ -395,6 +438,11 @@ $("content-nav").addEventListener("click", (event) => {
 $("orient-nav").addEventListener("click", (event) => {
   const btn = event.target.closest("[data-orient]");
   if (btn) selectOrient(btn.dataset.orient);
+});
+
+$("resolution-nav").addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-resolution]");
+  if (btn) selectResolution(btn.dataset.resolution);
 });
 
 $("side-area").addEventListener("click", (event) => {
