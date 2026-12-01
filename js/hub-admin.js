@@ -7,7 +7,7 @@ import {
   getCategory,
   getContent,
   resolveArea
-} from "./catalog.js?v=20261202f";
+} from "./catalog.js?v=20261202g";
 import { AMEDAS_PLACES } from "./amedas-places.js";
 import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
 
@@ -311,6 +311,25 @@ function previewSrc() {
     params.set("fit", "1");
     params.set("embed", "1");
     params.set("v", "132");
+  } else if (category.id === "amedas") {
+    params.set("prefecture", area.slug);
+    params.set("content", content.id);
+    if (place?.cityId) params.set("city", place.cityId);
+    if (place?.pointId) params.set("point", place.pointId);
+    params.set("resolution", normalizeResolution(state.resolution));
+  } else if (category.id === "rain") {
+    params.set("prefecture", area.slug);
+    params.set("content", "rain");
+    if (place?.id && place.id !== area.slug) params.set("point", place.id);
+  } else if (category.id === "kikikuru") {
+    params.set("pref", area.slug);
+  } else if (category.id === "disaster") {
+    params.set("prefecture", area.national ? "national" : area.slug);
+    params.set("content", content.id);
+  } else if (category.id === "snow") {
+    params.set("prefecture", area.slug);
+    params.set("content", "snow");
+    if (supportsResolution()) params.set("res", state.resolution);
   } else {
     params.set("title", title);
     params.set("point", point);

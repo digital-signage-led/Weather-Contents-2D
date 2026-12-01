@@ -1,0 +1,12 @@
+{
+  "category": "雨雲レーダー",
+  "resolution": { "width": 1920, "height": 1080 },
+  "contents": [
+    {
+      "id": "rain",
+      "name": "雨雲レーダー",
+      "includes": ["雨の予報", "雨雲レーダー", "今後の雨", "降水ナウキャスト"],
+      "aliases": ["rain_forecast", "rain_radar", "future_rain", "precipitation_nowcast"]
+    }
+  ]
+}

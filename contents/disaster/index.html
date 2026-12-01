@@ -1,86 +1,18 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="is-boot">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex">
   <title>防災情報</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/signage.css">
+  <link rel="stylesheet" href="css/signage.css?v=20260923a">
 </head>
 <body>
-  <div id="app">
-    <article class="led-screen" data-ready="1">
-      <header class="led-header">
-        <div class="led-title-bar">
-          <h1 class="led-title">東京都｜気象警報・注意報</h1>
-        </div>
-        <div class="led-sub-bar">
-          <div class="led-stamp">データ取得中</div>
-          <div class="led-point">東京都</div>
-        </div>
-      </header>
-      <div class="led-body">
-        <div class="map-stage">
-          <div class="map-canvas"></div>
-          <div class="content-stage"></div>
-        </div>
-        <aside class="info-panel">
-          <p class="wx-hint">気象警報・注意報</p>
-          <div class="count-row">
-            <div><em>特別警報</em><strong>0</strong></div>
-            <div><em>警報</em><strong>0</strong></div>
-            <div><em>注意報</em><strong>0</strong></div>
-          </div>
-          <div class="warn-board">
-            <section class="warn-section is-warning">
-              <h2>警報（0）</h2>
-              <div class="warn-grid">
-                <article class="warn-card is-warning">
-                  <div class="warn-class">警報</div>
-                  <div class="warn-name">発表を確認中</div>
-                  <div class="warn-meta"><span>東京都</span><span>更新待ち</span></div>
-                </article>
-              </div>
-            </section>
-          </div>
-        </aside>
-      </div>
-      <div class="map-attribution">都道府県界 ／ 警報・注意報 © 気象庁</div>
-    </article>
-  </div>
-  <script>
-    (function () {
-      var q = new URLSearchParams(location.search);
-      var title = document.querySelector(".led-title");
-      var point = document.querySelector(".led-point");
-      var hint = document.querySelector(".wx-hint");
-      if (q.get("title") && title) title.textContent = q.get("title");
-      if (q.get("point") && point) point.textContent = q.get("point");
-      if (q.get("kicker") && hint) hint.textContent = q.get("kicker");
-      var compact = q.get("res") === "728x620" || q.get("res") === "620x728";
-      var DESIGN_W = compact ? 728 : 1920;
-      var DESIGN_H = compact ? 620 : 1080;
-      var screen = document.querySelector(".led-screen");
-      screen.classList.toggle("is-compact", compact);
-      screen.classList.toggle("is-portrait", compact);
-      screen.dataset.resolution = compact ? "728x620" : "1920x1080";
-      screen.style.width = DESIGN_W + "px";
-      screen.style.height = DESIGN_H + "px";
-      function fit() {
-        var w = window.innerWidth || DESIGN_W;
-        var h = window.innerHeight || DESIGN_H;
-        var scale = Math.min(w / DESIGN_W, h / DESIGN_H);
-        screen.style.position = "absolute";
-        screen.style.left = "0";
-        screen.style.top = "0";
-        screen.style.transformOrigin = "0 0";
-        screen.style.transform = "translate(" + ((w - DESIGN_W * scale) / 2) + "px," + ((h - DESIGN_H * scale) / 2) + "px) scale(" + scale + ")";
-      }
-      fit();
-      window.addEventListener("resize", fit);
-    })();
-  </script>
+  <p id="boot-status" role="status">画面を準備しています</p>
+  <div id="app"></div>
+  <script type="module" src="js/app.js?v=20260923a"></script>
 </body>
 </html>
