@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/hub-admin.css?v=20261201m">
+  <link rel="stylesheet" href="css/hub-admin.css?v=20261202a">
 </head>
 <body class="hub">
   <div class="hub-app">
@@ -21,9 +21,7 @@
         <button type="button" id="btn-copy-url" class="btn-text">コピー</button>
       </div>
       <div class="hub-top-actions">
-        <button type="button" id="btn-open" class="btn-ghost">本番URLを開く</button>
-        <button type="button" id="btn-native-admin" class="btn-ghost">各管理画面</button>
-        <a class="btn-ghost" id="btn-list" href="./index.html">URL一覧</a>
+        <a class="btn-ghost" id="btn-list" href="./index.html">案内</a>
       </div>
     </header>
 
@@ -61,7 +59,7 @@
         <div class="side-meta">
           <div class="side-meta-label">データ基盤</div>
           <div class="side-meta-value" id="jma-label">気象庁</div>
-          <p class="side-note">Weather-Contents-2D：既存本番URLは凍結。デザインは現行に沿います。</p>
+          <p class="side-note">プレビューは、この管理画面の選択内容だけを表示します。</p>
         </div>
       </aside>
 
@@ -72,12 +70,12 @@
         </div>
         <div class="preview-frame-wrap">
           <div class="preview-caption">プレビュー</div>
-          <iframe id="preview-frame" title="サイネージプレビュー" loading="lazy"></iframe>
+          <div id="preview-stage" class="preview-stage"></div>
         </div>
       </section>
     </div>
   </div>
   <div id="toast" hidden></div>
-  <script type="module" src="js/hub-admin.js?v=20261201m"></script>
+  <script type="module" src="js/hub-admin.js?v=20261202a"></script>
 </body>
 </html>

@@ -122,21 +122,14 @@ function ensurePlace() {
   }
 }
 
-function publicUrl() {
-  const category = currentCategory();
-  const place = currentPlace();
-  if (category.id === "amedas") {
-    return category.buildUrl(currentArea().slug, currentContent().id, {
-      cityId: place?.cityId || "",
-      pointId: place?.pointId || ""
-    });
-  }
-  if (category.id === "weather") {
-    return category.buildUrl(currentArea().slug, currentContent().id, {
-      orient: state.orient
-    });
-  }
-  return category.buildUrl(currentArea().slug, currentContent().id);
+function pageUrl() {
+  const params = new URLSearchParams();
+  params.set("category", state.categoryId);
+  params.set("content", state.contentId);
+  params.set("area", state.areaSlug);
+  if (state.placeId) params.set("place", state.placeId);
+  if (supportsOrient() && state.orient === "portrait") params.set("orient", "portrait");
+  return `${location.origin}${location.pathname}?${params.toString()}`;
 }
 
 function renderCategoryNav() {
@@ -258,20 +251,27 @@ function renderNote() {
 }
 
 function renderUrl() {
-  const url = publicUrl();
+  const url = pageUrl();
   $("public-url").textContent = url;
   $("public-url").title = url;
 }
 
 function renderPreview() {
-  const url = publicUrl();
-  const frame = $("preview-frame");
-  const wrap = frame.parentElement;
-  wrap.classList.toggle("is-portrait", supportsOrient() && state.orient === "portrait");
-  if (frame.dataset.src !== url) {
-    frame.dataset.src = url;
-    frame.src = url;
-  }
+  const category = currentCategory();
+  const content = currentContent();
+  const area = currentArea();
+  const place = currentPlace();
+  const stage = $("preview-stage");
+  const wrap = stage.parentElement;
+  const portrait = supportsOrient() && state.orient === "portrait";
+  wrap.classList.toggle("is-portrait", portrait);
+  const orient = portrait ? "縦" : "横";
+  stage.innerHTML = `
+    <div class="preview-card">
+      <h3>${content.name}</h3>
+      <p>${category.name}　${area.name}　${place?.label || place?.name || ""}${supportsOrient() ? `　${orient}` : ""}</p>
+    </div>
+  `;
 }
 
 function syncBrowserUrl() {
@@ -383,19 +383,11 @@ $("place-board").addEventListener("click", (event) => {
 
 $("btn-copy-url").addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(publicUrl());
+    await navigator.clipboard.writeText(pageUrl());
     toast("URLをコピーしました");
   } catch {
     toast("コピーに失敗しました");
   }
-});
-
-$("btn-open").addEventListener("click", () => {
-  window.open(publicUrl(), "_blank", "noopener");
-});
-
-$("btn-native-admin").addEventListener("click", () => {
-  window.open(currentCategory().admin, "_blank", "noopener");
 });
 
 readUrlState();

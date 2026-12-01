@@ -1,5 +1,5 @@
 /**
- * 6カテゴリの公開URL契約（凍結）。パス・クエリは各プロジェクトの本番どおり。
+ * 管理画面のカテゴリ・地域。表示は、この画面の選択だけで完結する。
  */
 
 export const PREFECTURES = [
@@ -167,42 +167,22 @@ export const WBGT_SITE_LABEL = {
   naha: "那覇市"
 };
 
-const WBGT_QS = "pitch=P3.47&inch=100&fit=0&viewport=0&embed=1&v=132";
-
 export const CATEGORIES = [
   {
     id: "amedas",
     name: "観測情報（アメダス）",
     jma: "気象庁 アメダス",
-    folder: "アメダス-コンテンツ2D",
-    base: "https://digital-signage-led.github.io/led-amedas-signage/",
-    admin: "https://digital-signage-led.github.io/led-amedas-signage/admin.html",
-    local: "../アメダス-コンテンツ2D/",
     areaMode: "prefecture_with_japan",
     contents: [
       { id: "amedas_temp", name: "アメダス気温" },
       { id: "amedas_precip", name: "アメダス降水量" },
       { id: "amedas_wind", name: "アメダス風向・風速" }
-    ],
-    buildUrl(area, content, { local = false, pointId = "", cityId = "" } = {}) {
-      const root = local ? this.local : this.base;
-      const params = new URLSearchParams({
-        prefecture: area,
-        content
-      });
-      if (cityId) params.set("city", cityId);
-      if (pointId) params.set("point", pointId);
-      return `${root}index.html?${params.toString()}`;
-    }
+    ]
   },
   {
     id: "weather",
     name: "天気予報",
     jma: "気象庁 予報",
-    folder: "天気予報-コンテンツ2D",
-    base: "https://digital-signage-led.github.io/led-weather-signage/",
-    admin: "https://digital-signage-led.github.io/led-weather-signage/",
-    local: "../天気予報-コンテンツ2D/",
     areaMode: "weather_region",
     contents: [
       { id: "today_weather", name: "今日の天気" },
@@ -211,72 +191,33 @@ export const CATEGORIES = [
       { id: "tomorrow_precip", name: "明日の降水確率" },
       { id: "weekly_weather", name: "週間天気" },
       { id: "weekly_precip", name: "週間降水確率" }
-    ],
-    buildUrl(area, content, { local = false, orient = "landscape" } = {}) {
-      const root = local ? this.local : this.base;
-      const params = new URLSearchParams({
-        region: area,
-        content,
-        v: "pref575"
-      });
-      if (orient === "portrait") params.set("orient", "portrait");
-      return `${root}index.html?${params.toString()}`;
-    }
+    ]
   },
   {
     id: "rain",
     name: "雨雲レーダー",
     jma: "気象庁 降水ナウキャスト",
-    folder: "雨、レーダー-コンテンツ2D",
-    base: "https://digital-signage-led.github.io/led-rain-radar-signage/",
-    admin: "https://digital-signage-led.github.io/led-rain-radar-signage/admin.html",
-    local: "../雨、レーダー-コンテンツ2D/",
     areaMode: "prefecture_with_japan",
-    contents: [{ id: "rain", name: "雨雲レーダー" }],
-    buildUrl(area, content, { local = false } = {}) {
-      const root = local ? this.local : this.base;
-      return `${root}index.html?prefecture=${encodeURIComponent(area)}&content=${encodeURIComponent(content)}`;
-    }
+    contents: [{ id: "rain", name: "雨雲レーダー" }]
   },
   {
     id: "kikikuru",
     name: "キキクル（危険度）",
     jma: "気象庁 キキクル",
-    folder: "キキクル-コンテンツ2D",
-    base: "https://digital-signage-led.github.io/Cursor/%E3%82%AD%E3%82%AD%E3%82%AF%E3%83%AB-%E3%82%B3%E3%83%B3%E3%83%86%E3%83%B3%E3%83%842D/",
-    admin: "https://digital-signage-led.github.io/Cursor/%E3%82%AD%E3%82%AD%E3%82%AF%E3%83%AB-%E3%82%B3%E3%83%B3%E3%83%86%E3%83%B3%E3%83%842D/admin/",
-    local: "../キキクル-コンテンツ2D/",
     areaMode: "prefecture_only",
-    contents: [{ id: "kikikuru", name: "キキクル" }],
-    buildUrl(area, _content, { local = false } = {}) {
-      const root = local ? this.local : this.base;
-      return `${root}index.html?pref=${encodeURIComponent(area)}`;
-    }
+    contents: [{ id: "kikikuru", name: "キキクル" }]
   },
   {
     id: "wbgt",
     name: "WBGT（暑さ指数）",
     jma: "環境省 WBGT / 気象庁",
-    folder: "wbgt_2D_project",
-    base: "https://digital-signage-led.github.io/Cursor/wbgt_2D_project/",
-    admin: "https://digital-signage-led.github.io/Cursor/wbgt_2D_project/setup.html",
-    local: "../wbgt_2D_project/",
     areaMode: "wbgt_site",
-    contents: [{ id: "wbgt", name: "WBGT / 大雨" }],
-    buildUrl(area, _content, { local = false } = {}) {
-      const root = local ? this.local : this.base;
-      const siteId = WBGT_SITE_BY_PREF[area] || "tokyo";
-      return `${root}index.html?site_id=${encodeURIComponent(siteId)}&${WBGT_QS}`;
-    }
+    contents: [{ id: "wbgt", name: "WBGT / 大雨" }]
   },
   {
     id: "disaster",
     name: "防災情報",
     jma: "気象庁 警報・台風・ナウキャスト",
-    folder: "防災情報-コンテンツ2D",
-    base: "https://digital-signage-led.github.io/led-disaster-signage/",
-    admin: "https://digital-signage-led.github.io/led-disaster-signage/admin.html",
-    local: "../防災情報-コンテンツ2D/",
     areaMode: "disaster",
     contents: [
       { id: "weather_warning", name: "気象警報・注意報" },
@@ -284,12 +225,7 @@ export const CATEGORIES = [
       { id: "typhoon", name: "台風情報" },
       { id: "lightning_nowcast", name: "雷ナウキャスト" },
       { id: "tornado_nowcast", name: "竜巻発生確度ナウキャスト" }
-    ],
-    buildUrl(area, content, { local = false } = {}) {
-      const root = local ? this.local : this.base;
-      const pref = content === "typhoon" ? "national" : area === "japan" ? "tokyo" : area;
-      return `${root}index.html?prefecture=${encodeURIComponent(pref)}&content=${encodeURIComponent(content)}`;
-    }
+    ]
   }
 ];
 
