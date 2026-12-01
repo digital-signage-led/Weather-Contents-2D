@@ -381,8 +381,7 @@ function readUrlState() {
   const orient = params.get("orient") || "";
   state.orient = orient === "portrait" || orient === "vertical" || orient === "tate" ? "portrait" : "landscape";
   const res = params.get("res") || params.get("resolution") || "";
-  if (res) state.resolution = normalizeResolution(res);
-  else state.resolution = state.categoryId === "rain" ? "728x620" : "1920x1080";
+  state.resolution = res ? normalizeResolution(res) : "1920x1080";
 }
 
 function selectCategory(id) {
@@ -393,8 +392,7 @@ function selectCategory(id) {
   state.areaSlug = areasFor(category, state.contentId)[0]?.slug || "tokyo";
   state.placeId = "";
   if (category.id !== "weather") state.orient = "landscape";
-  if (category.id === "rain") state.resolution = "728x620";
-  else if (supportsResolution(category.id) && !supportsResolution(previous)) state.resolution = "1920x1080";
+  if (supportsResolution(category.id) && !supportsResolution(previous)) state.resolution = "1920x1080";
   renderAll();
 }
 
