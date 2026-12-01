@@ -11,7 +11,7 @@
 </head>
 <body>
   <div id="app">
-    <article class="led-screen" data-ready="1">
+    <article class="led-screen is-compact is-portrait" data-ready="1" data-content="rain" data-resolution="728x620">
       <header class="led-header">
         <div class="led-title-bar">
           <h1 class="led-title">東京都｜雨雲レーダー</h1>
@@ -40,11 +40,24 @@
           </div>
         </div>
         <aside class="info-panel">
-          <div class="panel-kicker">雨雲レーダー</div>
-          <div class="obs-station">東京都</div>
-          <div class="time-grid">
-            <div><span class="k">表示時刻</span><strong>更新待ち</strong></div>
+          <div class="panel-area" data-panel-area>東京都</div>
+          <p class="wx-text">雨雲レーダー</p>
+          <p class="section-label">現在から約6時間先</p>
+          <div class="legend">
+            <div class="legend-title">雨の強さ <small>mm/h</small></div>
+            <div class="legend-scale">
+              <span class="legend-step"><i style="background:#f2f2ff"></i><em>1</em></span>
+              <span class="legend-step"><i style="background:#a0d2ff"></i><em>5</em></span>
+              <span class="legend-step"><i style="background:#4196ff"></i><em>10</em></span>
+              <span class="legend-step"><i style="background:#3ddb4a"></i><em>20</em></span>
+              <span class="legend-step"><i style="background:#f8f200"></i><em>30</em></span>
+              <span class="legend-step"><i style="background:#ff9600"></i><em>50</em></span>
+              <span class="legend-step"><i style="background:#ff2800"></i><em>80</em></span>
+              <span class="legend-step"><i style="background:#c800c8"></i><em>80+</em></span>
+            </div>
+            <div class="legend-hint"><span>弱い</span><span>猛烈</span></div>
           </div>
+          <div class="time-one"><span>更新</span><strong data-updated>取得中</strong></div>
         </aside>
       </div>
       <div class="map-attribution">都道府県界 ／ 降水ナウキャスト・短時間予報 © 気象庁</div>
@@ -53,20 +66,28 @@
   <script>
     (function () {
       var q = new URLSearchParams(location.search);
+      var DESIGN_W = 728;
+      var DESIGN_H = 620;
       var title = document.querySelector(".led-title");
       var point = document.querySelector(".led-point");
+      var area = document.querySelector("[data-panel-area]");
       if (q.get("title") && title) title.textContent = q.get("title");
-      if (q.get("point") && point) point.textContent = q.get("point");
+      if (q.get("point")) {
+        if (point) point.textContent = q.get("point");
+        if (area) area.textContent = q.get("point");
+      }
       var screen = document.querySelector(".led-screen");
+      screen.style.width = DESIGN_W + "px";
+      screen.style.height = DESIGN_H + "px";
       function fit() {
-        var w = window.innerWidth || 1920;
-        var h = window.innerHeight || 1080;
-        var scale = Math.min(w / 1920, h / 1080);
+        var w = window.innerWidth || DESIGN_W;
+        var h = window.innerHeight || DESIGN_H;
+        var scale = Math.min(w / DESIGN_W, h / DESIGN_H);
         screen.style.position = "absolute";
         screen.style.left = "0";
         screen.style.top = "0";
         screen.style.transformOrigin = "0 0";
-        screen.style.transform = "translate(" + ((w - 1920 * scale) / 2) + "px," + ((h - 1080 * scale) / 2) + "px) scale(" + scale + ")";
+        screen.style.transform = "translate(" + ((w - DESIGN_W * scale) / 2) + "px," + ((h - DESIGN_H * scale) / 2) + "px) scale(" + scale + ")";
       }
       fit();
       window.addEventListener("resize", fit);

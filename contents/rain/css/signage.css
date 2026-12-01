@@ -526,4 +526,179 @@ html.is-boot #boot-status { display: flex; }
   font-weight: 700;
 }
 
+/* 728×620 横（約7:6）。雨雲レーダーの設計解像度。 */
+.led-screen.is-compact,
+.led-screen.is-portrait {
+  width: 728px;
+  height: 620px;
+}
+
+.led-screen.is-compact .led-header,
+.led-screen.is-portrait .led-header {
+  padding: 6px 8px 0;
+}
+
+.led-screen.is-compact .led-title-bar,
+.led-screen.is-compact .led-sub-bar,
+.led-screen.is-portrait .led-title-bar,
+.led-screen.is-portrait .led-sub-bar {
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.led-screen.is-compact .led-title,
+.led-screen.is-portrait .led-title {
+  font-size: calc(22px * var(--title-scale, 1));
+  letter-spacing: 0.02em;
+}
+
+.led-screen.is-compact .led-stamp,
+.led-screen.is-compact .led-point,
+.led-screen.is-portrait .led-stamp,
+.led-screen.is-portrait .led-point {
+  font-size: calc(14px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .led-body,
+.led-screen.is-portrait .led-body {
+  grid-template-columns: minmax(0, 1.35fr) 228px;
+  gap: 8px;
+  padding: 8px 8px 4px;
+}
+
+.led-screen.is-compact.is-panel-off .led-body,
+.led-screen.is-portrait.is-panel-off .led-body {
+  grid-template-columns: 1fr;
+}
+
+.led-screen.is-compact .map-stage,
+.led-screen.is-portrait .map-stage,
+.led-screen.is-compact .info-panel,
+.led-screen.is-portrait .info-panel {
+  border-radius: 10px;
+  border-width: 3px;
+}
+
+.led-screen.is-compact .info-panel,
+.led-screen.is-portrait .info-panel {
+  padding: 10px 10px 8px;
+  gap: 8px;
+}
+
+.led-screen.is-compact .panel-area,
+.led-screen.is-portrait .panel-area {
+  font-size: calc(26px * var(--font-scale, 1));
+  letter-spacing: 0.02em;
+}
+
+.led-screen.is-compact .wx-text,
+.led-screen.is-portrait .wx-text {
+  font-size: calc(20px * var(--font-scale, 1));
+  letter-spacing: 0.02em;
+}
+
+.led-screen.is-compact .section-label,
+.led-screen.is-portrait .section-label {
+  font-size: calc(13px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .national-range,
+.led-screen.is-portrait .national-range {
+  gap: 6px;
+}
+
+.led-screen.is-compact .national-range div,
+.led-screen.is-portrait .national-range div {
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.led-screen.is-compact .national-range span,
+.led-screen.is-portrait .national-range span {
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .national-range strong,
+.led-screen.is-portrait .national-range strong {
+  font-size: calc(13px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .legend,
+.led-screen.is-portrait .legend {
+  gap: 6px;
+}
+
+.led-screen.is-compact .legend-title,
+.led-screen.is-portrait .legend-title {
+  font-size: calc(14px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .legend-scale,
+.led-screen.is-portrait .legend-scale {
+  min-height: 64px;
+}
+
+.led-screen.is-compact .legend-step,
+.led-screen.is-portrait .legend-step {
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .legend-step i,
+.led-screen.is-portrait .legend-step i {
+  min-height: 32px;
+}
+
+.led-screen.is-compact .legend-step em,
+.led-screen.is-portrait .legend-step em {
+  padding: 3px 0 1px;
+}
+
+.led-screen.is-compact .legend-hint,
+.led-screen.is-portrait .legend-hint {
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .time-one,
+.led-screen.is-portrait .time-one {
+  font-size: calc(12px * var(--font-scale, 1));
+  gap: 6px;
+}
+
+.led-screen.is-compact .time-one strong,
+.led-screen.is-portrait .time-one strong {
+  font-size: calc(16px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .map-timebar,
+.led-screen.is-portrait .map-timebar {
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.led-screen.is-compact .time-bar-head span,
+.led-screen.is-compact .time-bar-axis span,
+.led-screen.is-portrait .time-bar-head span,
+.led-screen.is-portrait .time-bar-axis span {
+  font-size: calc(13px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .time-bar-head strong,
+.led-screen.is-portrait .time-bar-head strong {
+  font-size: calc(18px * var(--font-scale, 1));
+}
+
+.led-screen.is-compact .time-bar-track b,
+.led-screen.is-portrait .time-bar-track b {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+}
+
+.led-screen.is-compact .map-attribution,
+.led-screen.is-portrait .map-attribution {
+  padding: 0 8px 4px;
+  font-size: 10px;
+}
+
 .leaflet-container img.leaflet-tile { max-width: none !important; }

@@ -226,6 +226,9 @@ function renderCrumb() {
   const orientChip = supportsOrient()
     ? `<span class="crumb-sep">/</span><span class="crumb-place">${state.orient === "portrait" ? "縦" : "横"}</span>`
     : "";
+  const resolutionChip = category.id === "rain"
+    ? `<span class="crumb-sep">/</span><span class="crumb-place">728×620</span>`
+    : "";
   $("area-crumb").innerHTML = `
     <span class="crumb-place">${category.name}</span>
     <span class="crumb-sep">/</span>
@@ -233,6 +236,7 @@ function renderCrumb() {
     <span class="crumb-sep">/</span>
     <span class="crumb-place">${area.name}</span>
     ${orientChip}
+    ${resolutionChip}
     <span class="crumb-sep">/</span>
     <span class="crumb-chip is-active">${place?.label || area.name}</span>
   `;
@@ -246,7 +250,8 @@ function renderNote() {
   const orientLabel = supportsOrient()
     ? `｜${state.orient === "portrait" ? "縦" : "横"}`
     : "";
-  $("place-note").textContent = `${area.name}｜${place?.label || place?.name || ""}｜${content.name}${orientLabel}`;
+  const resolutionLabel = category.id === "rain" ? "｜728×620" : "";
+  $("place-note").textContent = `${area.name}｜${place?.label || place?.name || ""}｜${content.name}${orientLabel}${resolutionLabel}`;
   $("jma-label").textContent = category.jma;
 }
 
@@ -280,6 +285,7 @@ function previewSrc() {
     params.set("title", title);
     params.set("point", point);
     params.set("kicker", content.name);
+    if (category.id === "rain") params.set("res", "728x620");
   }
   return `contents/${category.id}/?${params.toString()}`;
 }
