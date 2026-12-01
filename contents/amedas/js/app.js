@@ -16,6 +16,7 @@ const prefecture = getPrefecture(params.get("prefecture") || params.get("pref") 
 const content = getContent(params.get("content") || "amedas_temp");
 const pointId = params.get("point") || "";
 const cityId = params.get("city") || "";
+const hold = params.get("hold") === "1" || params.get("cycle") === "0";
 const municipality = cityId ? getMunicipality(cityId) : null;
 const placePoint = municipality?.prefecture === prefecture.slug
   ? placePointForMunicipality(municipality, content.id)
@@ -47,6 +48,7 @@ async function start() {
     pointId: placePoint?.id || pointId || published.pointId,
     cityId: municipality?.prefecture === prefecture.slug ? municipality.id : "",
     point: placePoint || undefined,
+    hold,
     settings
   });
   if (fitOff) fitOff();

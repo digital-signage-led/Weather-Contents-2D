@@ -7,7 +7,7 @@ import {
   getCategory,
   getContent,
   resolveArea
-} from "./catalog.js?v=20261202g";
+} from "./catalog.js?v=20261202i";
 import { AMEDAS_PLACES } from "./amedas-places.js";
 import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
 
@@ -23,7 +23,7 @@ const RESOLUTIONS = [
 const state = {
   categoryId: "amedas",
   contentId: "amedas_temp",
-  areaSlug: "tokyo",
+  areaSlug: "japan",
   placeId: "",
   orient: "landscape",
   resolution: "1920x1080"
@@ -79,9 +79,25 @@ function defaultMunicipality(slug) {
   return list.find((item) => /市$/.test(item.name)) || list[0];
 }
 
+function representativeMunicipality(prefSlug) {
+  const list = municipalitiesForPref(prefSlug);
+  const stations = AMEDAS_PLACES[prefSlug] || [];
+  const station = stations.find((item) => item.def) || stations[0];
+  if (!station) return defaultMunicipality(prefSlug);
+  const exact = list.find((item) => item.name === `${station.name}市` || item.name === `${station.name}区`);
+  if (exact) return exact;
+  const named = list.find((item) => item.name.startsWith(station.name));
+  if (named) return named;
+  if (station.name === "東京") {
+    const chiyoda = list.find((item) => item.name === "千代田区");
+    if (chiyoda) return chiyoda;
+  }
+  return list.find((item) => item.stationId === station.id) || defaultMunicipality(prefSlug);
+}
+
 function japanRepresentativePlaces() {
   return Object.keys(AMEDAS_PLACES).flatMap((pref) => {
-    const muni = defaultMunicipality(pref);
+    const muni = representativeMunicipality(pref);
     if (!muni) return [];
     return [{
       id: muni.id,
@@ -134,10 +150,19 @@ function ensureArea() {
   }
 }
 
+function preferredPlaceId() {
+  const area = currentArea();
+  if (currentCategory().id !== "amedas" || area.national || area.slug === "japan") return "";
+  return representativeMunicipality(area.slug)?.id || "";
+}
+
 function ensurePlace() {
   const places = placesForCurrent();
   if (!places.some((item) => item.id === state.placeId)) {
-    state.placeId = places[0]?.id || "";
+    const preferred = preferredPlaceId();
+    state.placeId = places.some((item) => item.id === preferred)
+      ? preferred
+      : (places[0]?.id || "");
   }
 }
 
@@ -316,6 +341,7 @@ function previewSrc() {
     params.set("content", content.id);
     if (place?.cityId) params.set("city", place.cityId);
     if (place?.pointId) params.set("point", place.pointId);
+    params.set("hold", "1");
     params.set("resolution", normalizeResolution(state.resolution));
   } else if (category.id === "rain") {
     params.set("prefecture", area.slug);

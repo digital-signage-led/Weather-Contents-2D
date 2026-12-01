@@ -143,7 +143,8 @@ function pointCaption(national, station) {
 }
 
 function withPlaceLabel(station, selectedPoint) {
-  if (!station || !selectedPoint?.placeName || station.id !== selectedPoint.id) return station;
+  if (!station || !selectedPoint?.placeName) return station;
+  if (String(station.id) !== String(selectedPoint.id)) return station;
   return { ...station, placeName: selectedPoint.placeName, municipalityId: selectedPoint.municipalityId };
 }
 
@@ -305,6 +306,7 @@ export async function mountSignage(root, options = {}) {
       { ...row.station, prefName: focusPoint?.prefName || row.station.prefName },
       point
     );
+    if (latest.selected) latest.selected.station = labeled;
     els.point.textContent = pointCaption(national, labeled);
     if (animate) {
       els.panel.classList.remove("is-swap");
@@ -372,12 +374,14 @@ export async function mountSignage(root, options = {}) {
 
   const data = await refresh();
 
-  const cycleTimer = window.setInterval(() => {
-    if (document.hidden || !cycleList.length) return;
-    focusIndex = (focusIndex + 1) % cycleList.length;
-    paint(true);
-  }, CYCLE_MS);
-  cleanups.push(() => window.clearInterval(cycleTimer));
+  if (!options.hold) {
+    const cycleTimer = window.setInterval(() => {
+      if (document.hidden || !cycleList.length) return;
+      focusIndex = (focusIndex + 1) % cycleList.length;
+      paint(true);
+    }, CYCLE_MS);
+    cleanups.push(() => window.clearInterval(cycleTimer));
+  }
 
   const onVisible = () => {
     if (!document.hidden) restartCycleBar(els);
