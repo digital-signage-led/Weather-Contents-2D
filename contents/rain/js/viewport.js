@@ -1,5 +1,12 @@
-/** 天気予報サイネージと同じ固定設計解像度。勝手に変えない。 */
+/** 標準は 1920×1080。728×620 は解像度を選んだときだけ。 */
 export const FIXED_DESIGN = { width: 1920, height: 1080 };
+
+export function designSize(resolution = "") {
+  if (resolution === "728x620" || resolution === "620x728") {
+    return { width: 728, height: 620, compact: true };
+  }
+  return { width: FIXED_DESIGN.width, height: FIXED_DESIGN.height, compact: false };
+}
 
 export function readWindowSize() {
   const w = window.innerWidth || document.documentElement.clientWidth || FIXED_DESIGN.width;

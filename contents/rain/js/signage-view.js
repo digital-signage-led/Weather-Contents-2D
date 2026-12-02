@@ -100,8 +100,14 @@ export async function mountSignage(root, options = {}) {
     attr: root.querySelector(".map-attribution")
   } : buildScreen(root);
 
+  const design = options.design || { width: 1920, height: 1080, compact: false };
   els.screen.dataset.prefecture = prefecture.slug;
   els.screen.dataset.content = content.id;
+  els.screen.dataset.resolution = design.compact ? "728x620" : "1920x1080";
+  els.screen.classList.toggle("is-compact", !!design.compact);
+  els.screen.classList.toggle("is-portrait", !!design.compact);
+  els.screen.style.width = `${design.width}px`;
+  els.screen.style.height = `${design.height}px`;
   els.title.textContent = `${prefecture.name}｜${content.name}`;
   if (!quiet) {
     els.point.textContent = prefecture.national ? "" : (point ? `県庁所在地 ${point.name}` : "");

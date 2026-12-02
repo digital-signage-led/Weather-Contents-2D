@@ -7,7 +7,7 @@ import {
   getCategory,
   getContent,
   resolveArea
-} from "./catalog.js?v=20261202i";
+} from "./catalog.js?v=20261202k";
 import { AMEDAS_PLACES } from "./amedas-places.js";
 import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
 
@@ -347,6 +347,7 @@ function previewSrc() {
     params.set("prefecture", area.slug);
     params.set("content", "rain");
     if (place?.id && place.id !== area.slug) params.set("point", place.id);
+    params.set("res", normalizeResolution(state.resolution));
   } else if (category.id === "kikikuru") {
     params.set("pref", area.slug);
   } else if (category.id === "disaster") {

@@ -526,4 +526,113 @@ html.is-boot #boot-status { display: flex; }
   font-weight: 700;
 }
 
+.led-screen.is-compact,
+.led-screen.is-portrait {
+  width: 728px;
+  height: 620px;
+  --title-scale: 0.34;
+  --font-scale: 0.36;
+  --pad-scale: 0.45;
+}
+.led-screen.is-compact .led-header,
+.led-screen.is-portrait .led-header { padding: 6px 8px 0; }
+.led-screen.is-compact .led-title-bar,
+.led-screen.is-compact .led-sub-bar,
+.led-screen.is-portrait .led-title-bar,
+.led-screen.is-portrait .led-sub-bar {
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 10px;
+}
+.led-screen.is-compact .led-title,
+.led-screen.is-portrait .led-title {
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.led-screen.is-compact .led-stamp,
+.led-screen.is-compact .led-point,
+.led-screen.is-portrait .led-stamp,
+.led-screen.is-portrait .led-point { font-size: 14px; }
+.led-screen.is-compact .led-body,
+.led-screen.is-portrait .led-body {
+  grid-template-columns: minmax(0, 1.35fr) 220px;
+  gap: 6px;
+  padding: 6px 8px 4px;
+}
+.led-screen.is-compact .map-stage,
+.led-screen.is-portrait .map-stage {
+  border-width: 2px;
+  border-radius: 8px;
+}
+.led-screen.is-compact .info-panel,
+.led-screen.is-portrait .info-panel {
+  border-width: 2px;
+  border-radius: 8px;
+  padding: 8px 8px 6px;
+  gap: 6px;
+}
+.led-screen.is-compact .panel-area,
+.led-screen.is-portrait .panel-area { font-size: 22px; }
+.led-screen.is-compact .wx-text,
+.led-screen.is-portrait .wx-text { font-size: 20px; }
+.led-screen.is-compact[data-content="rain"] .wx-row,
+.led-screen.is-portrait[data-content="rain"] .wx-row { grid-template-columns: 42px 1fr; }
+.led-screen.is-compact[data-content="rain"] .wx-icon,
+.led-screen.is-portrait[data-content="rain"] .wx-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  padding: 4px;
+}
+.led-screen.is-compact .temps,
+.led-screen.is-compact .section-label,
+.led-screen.is-portrait .temps,
+.led-screen.is-portrait .section-label { font-size: 12px; }
+.led-screen.is-compact .temps strong,
+.led-screen.is-portrait .temps strong { font-size: 16px; }
+.led-screen.is-compact .pop-cell,
+.led-screen.is-compact .national-range div,
+.led-screen.is-portrait .pop-cell,
+.led-screen.is-portrait .national-range div {
+  padding: 4px 3px;
+  border-radius: 6px;
+}
+.led-screen.is-compact .pop-cell span,
+.led-screen.is-compact .national-range span,
+.led-screen.is-portrait .pop-cell span,
+.led-screen.is-portrait .national-range span { font-size: 11px; }
+.led-screen.is-compact .pop-cell strong,
+.led-screen.is-portrait .pop-cell strong { font-size: 16px; }
+.led-screen.is-compact .national-range strong,
+.led-screen.is-portrait .national-range strong { font-size: 14px; }
+.led-screen.is-compact .legend,
+.led-screen.is-portrait .legend { gap: 4px; }
+.led-screen.is-compact .legend-title,
+.led-screen.is-portrait .legend-title { font-size: 12px; }
+.led-screen.is-compact .legend-scale,
+.led-screen.is-portrait .legend-scale { min-height: 36px; }
+.led-screen.is-compact .legend-step,
+.led-screen.is-portrait .legend-step { font-size: 10px; }
+.led-screen.is-compact .legend-step i,
+.led-screen.is-portrait .legend-step i { min-height: 18px; }
+.led-screen.is-compact .legend-hint,
+.led-screen.is-portrait .legend-hint { font-size: 11px; }
+.led-screen.is-compact .time-one,
+.led-screen.is-portrait .time-one { font-size: 11px; }
+.led-screen.is-compact .time-one strong,
+.led-screen.is-portrait .time-one strong { font-size: 13px; }
+.led-screen.is-compact .map-timebar,
+.led-screen.is-portrait .map-timebar { gap: 6px; padding: 4px 8px; }
+.led-screen.is-compact .time-bar-head span,
+.led-screen.is-compact .time-bar-axis span,
+.led-screen.is-portrait .time-bar-head span,
+.led-screen.is-portrait .time-bar-axis span { font-size: 12px; }
+.led-screen.is-compact .time-bar-head strong,
+.led-screen.is-portrait .time-bar-head strong { font-size: 16px; }
+.led-screen.is-compact .map-attribution,
+.led-screen.is-portrait .map-attribution {
+  padding: 0 8px 4px;
+  font-size: 10px;
+}
+
 .leaflet-container img.leaflet-tile { max-width: none !important; }

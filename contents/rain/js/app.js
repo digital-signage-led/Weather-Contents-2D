@@ -1,8 +1,8 @@
 import { getContent } from "./data/contents.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js";
+import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261202k";
 import { settingsForPreview } from "./store.js";
-import { applyDesignTokens } from "./viewport.js";
+import { applyDesignTokens, designSize } from "./viewport.js?v=20261202k";
 
 const LAST_PREF_KEY = "rain-radar-last-pref";
 function readLastPref() {
@@ -13,6 +13,7 @@ function rememberPref(slug) {
 }
 
 const params = new URLSearchParams(location.search);
+const design = designSize(params.get("res") || params.get("resolution") || "");
 const prefecture = getPrefecture(params.get("prefecture") || params.get("pref") || readLastPref() || "tokyo");
 rememberPref(prefecture.slug);
 const content = getContent(params.get("content") || "rain");
@@ -40,15 +41,15 @@ function installStageFrame() {
     const view = window.visualViewport;
     const width = view?.width || window.innerWidth;
     const height = view?.height || window.innerHeight;
-    const scale = Math.min(width / 1920, height / 1080);
-    const ox = (width - 1920 * scale) / 2;
-    const oy = (height - 1080 * scale) / 2;
+    const scale = Math.min(width / design.width, height / design.height);
+    const ox = (width - design.width * scale) / 2;
+    const oy = (height - design.height * scale) / 2;
     frame.style.cssText = [
       "position:absolute",
       "left:0",
       "top:0",
-      "width:1920px",
-      "height:1080px",
+      `width:${design.width}px`,
+      `height:${design.height}px`,
       "border:0",
       "transform-origin:0 0",
       `transform:translate(${ox}px,${oy}px) scale(${scale})`
@@ -75,6 +76,7 @@ if (!isStage) {
       prefecture: prefecture.slug,
       content: content.id,
       pointId,
+      design,
       settings: isPreview ? settingsForPreview(prefecture.slug, content.id) : undefined,
       fit: false
     });
