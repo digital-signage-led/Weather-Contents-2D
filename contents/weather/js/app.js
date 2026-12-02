@@ -16,7 +16,7 @@ import {
   loadCatalog
 } from "./catalog.js?v=pref485";
 import { adaptWeather, aggregateRegion, assertRegionCoverage, emptyWeatherPoint } from "./weather-data.js?v=pref415";
-import { containPortraitCards, existingMapLayers, fillMountedMap, fitPortraitOkinawa, loadMapSvg, mountMap, mountMapFrame, placeCardsAroundMap, projectCity } from "./map-renderer.js?v=pref575";
+import { containPortraitCards, existingMapLayers, fillMountedMap, fitPortraitOkinawa, loadIcon, loadMapSvg, mountMap, mountMapFrame, placeCardsAroundMap, projectCity } from "./map-renderer.js?v=pref575";
 import { formatStamp, renderCityCard, renderCityCardSkeleton, renderPin, pinRadiusForViewBox, pinRadiusForMatchingScreen, pickNoteWeather, weatherTone, renderNoteIcon, renderPrecipTodLegend } from "./weather-renderer.js?v=pref533";
 import { CONTENT_MASTER, REGION_MASTER, citiesForMaster } from "./area-master.js?v=pref560";
 import { applyCardScale, applyLockedCards, applyMapTransform, applyPrecipLegend, applyTitleScale, bindCardEditor, bindMapControls, bindMapEditor, bindOkinawaEditor, bindPrecipLegendEditor, CARD_POS_MAX, CARD_POS_MIN, CARD_SCALE_MAX, CARD_SCALE_MIN, TITLE_SCALE_MAX, TITLE_SCALE_MIN, centerCityCards, hasLocalLayouts, initLayoutDefaults, listCardPositions, loadCardScale, loadLayout, loadTitleScale, moveLockedCard, resetCardScale, resetLayout, resetTitleScale, saveCardScale, saveLayout, saveTitleScale, snapshotAllLayoutDefaults, snapshotLayoutDefaults } from "./studio-layout.js?v=pref525";
@@ -39,7 +39,7 @@ import {
   readViewport,
   showAuxiliary
 } from "./viewport.js?v=pref577";
-import { msUntilIconPhaseChange } from "./jma-icons.js?v=pref387";
+import { isNightHours, msUntilIconPhaseChange } from "./jma-icons.js?v=pref387";
 import { fetchJmaWeather } from "./jma-live.js?v=pref533";
 import { buildWeekPoints, fetchWeekAlert, renderWeekPointsHtml } from "./week-points.js?v=pref387";
 
@@ -1705,19 +1705,19 @@ function tablePageSize(regionId) {
 function syncTitleMark(content) {
   const mark = document.querySelector(".led-title-mark");
   if (!mark) return;
-  mark.dataset.kind = content.card;
-  if (content.card === "pop") {
+  const kind = content?.card || "weather";
+  mark.dataset.kind = kind;
+  if (kind === "pop") {
     mark.innerHTML = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path fill="currentColor" d="M32 8c10 16 18 26 18 36a18 18 0 1 1-36 0C14 34 22 24 32 8z"/>
     </svg>`;
     return;
   }
-  mark.innerHTML = `<svg viewBox="-6 -6 76 76" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="32" cy="32" r="12" fill="currentColor"/>
-    <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round">
-      <path d="M32 6v8M32 50v8M6 32h8M50 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6"/>
-    </g>
-  </svg>`;
+  const night = isNightHours();
+  loadIcon("100", night).then((html) => {
+    if (mark.dataset.kind !== kind) return;
+    mark.innerHTML = html;
+  }).catch(() => {});
 }
 
 /** ????????????? */
