@@ -170,7 +170,7 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([24.2, 124.6], [50.2, 146.2])
+    ? L.latLngBounds([24.2, 120.3], [50.2, 146.8])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     map.fitBounds(bounds, {

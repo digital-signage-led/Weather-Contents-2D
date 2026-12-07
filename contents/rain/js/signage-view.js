@@ -2,7 +2,7 @@ import { renderRainCombined, staticPanelHtml } from "./contents/rain-combined.js
 import { getContent } from "./data/contents.js";
 import { defaultPoint, getPoint } from "./data/observation-points.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207f";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207g";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
 import { applyDesignTokens, fitFixedScreen, measureVisibleBox, sharpFrame, FIXED_DESIGN } from "./viewport.js?v=20261202m";
