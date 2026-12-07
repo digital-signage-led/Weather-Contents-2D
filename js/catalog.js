@@ -202,10 +202,10 @@ export const CATEGORIES = [
   },
   {
     id: "snow",
-    name: "今後の雪",
+    name: "雪雲レーダー",
     jma: "気象庁 降雪短時間予報",
     areaMode: "prefecture_with_japan",
-    contents: [{ id: "snow", name: "今後の雪" }]
+    contents: [{ id: "snow", name: "雪雲レーダー" }]
   },
   {
     id: "kikikuru",

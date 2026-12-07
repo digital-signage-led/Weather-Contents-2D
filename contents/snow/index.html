@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>今後の雪</title>
+  <title>雪雲レーダー</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;800;900&display=swap" rel="stylesheet">
@@ -18,7 +18,39 @@
     .led-screen.is-compact .led-body { grid-template-columns: minmax(0, 1.35fr) 220px; gap: 8px; }
     .led-screen.is-compact .info-panel { padding: 10px 10px 8px; gap: 8px; }
     .led-screen.is-compact .legend-step em { font-size: 11px; }
-    .snow-overlay { mix-blend-mode: multiply; }
+    .led-screen .led-title {
+      display: flex;
+      align-items: center;
+      gap: 0.08em;
+    }
+    .led-title-mark {
+      width: 0.86em;
+      height: 0.86em;
+      margin: 0 0.06em 0 0.04em;
+      display: inline-flex;
+      flex: 0 0 auto;
+      color: #fff;
+    }
+    .led-title-mark svg { width: 100%; height: 100%; display: block; }
+    .snow-name {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .snow-name .wx-icon {
+      width: calc(56px * var(--font-scale, 1));
+      height: calc(56px * var(--font-scale, 1));
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+      color: #fff;
+      flex: 0 0 auto;
+    }
+    .snow-name .wx-icon svg { width: 100%; height: 100%; display: block; }
+    .snow-name .wx-text { font-size: calc(52px * var(--font-scale, 1)); }
+    .led-screen.is-compact .snow-name { gap: 6px; }
+    .led-screen.is-compact .snow-name .wx-icon { width: 22px; height: 22px; }
+    .led-screen.is-compact .snow-name .wx-text { font-size: 20px; }
   </style>
 </head>
 <body>
@@ -26,7 +58,7 @@
     <article class="led-screen" data-ready="0" data-content="snow">
       <header class="led-header">
         <div class="led-title-bar">
-          <h1 class="led-title">全国｜今後の雪</h1>
+          <h1 class="led-title"><span data-place>全国</span>｜<span class="led-title-mark" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M32 4v56M7 18.5 57 45.5M7 45.5 57 18.5"/><path d="M32 14 25 8.5M32 14l7-5.5M32 50l-7 5.5M32 50l7 5.5M20.5 26.5 14 22M20.5 26.5l-1.5 7.5M43.5 37.5 50 42M43.5 37.5l1.5-7.5M20.5 37.5 14 42M20.5 37.5l-1.5-7.5M43.5 26.5 50 22M43.5 26.5l1.5 7.5"/></g></svg></span>雪雲レーダー</h1>
         </div>
         <div class="led-sub-bar">
           <div class="led-stamp">データ取得中</div>
@@ -53,7 +85,10 @@
         </div>
         <aside class="info-panel">
           <div class="panel-area" data-panel-area>全国</div>
-          <p class="wx-text">3時間降雪量</p>
+          <div class="snow-name">
+            <span class="wx-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M32 4v56M7 18.5 57 45.5M7 45.5 57 18.5"/><path d="M32 14 25 8.5M32 14l7-5.5M32 50l-7 5.5M32 50l7 5.5M20.5 26.5 14 22M20.5 26.5l-1.5 7.5M43.5 37.5 50 42M43.5 37.5l1.5-7.5M20.5 37.5 14 42M20.5 37.5l-1.5-7.5M43.5 26.5 50 22M43.5 26.5l1.5 7.5"/></g></svg></span>
+            <p class="wx-text">雪雲レーダー</p>
+          </div>
           <p class="section-label">この先の降雪量</p>
           <div class="legend">
             <div class="legend-title">降雪量 <small>cm</small></div>
@@ -88,7 +123,7 @@
         url.searchParams.set("embed", "1");
         var frame = document.createElement("iframe");
         frame.id = "stage-frame";
-        frame.title = "今後の雪";
+        frame.title = "雪雲レーダー";
         frame.src = url.href;
         frame.setAttribute("scrolling", "no");
         document.body.replaceChildren(frame);
@@ -144,22 +179,65 @@
       var map = L.map("snow-map", {
         zoomControl: false,
         attributionControl: false,
+        dragging: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+        minZoom: 5,
+        maxZoom: 10,
         zoomSnap: 0.25,
         fadeAnimation: false,
         zoomAnimation: false
       });
-      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
-        maxZoom: 14,
-        maxNativeZoom: 14
-      }).addTo(map);
+      map.getContainer().style.background = "#6e9bb8";
+      map.createPane("prefFillPane");
+      map.getPane("prefFillPane").style.zIndex = 350;
+      map.createPane("snowPane");
+      map.getPane("snowPane").style.zIndex = 450;
+      map.getPane("snowPane").style.pointerEvents = "none";
+      map.getPane("snowPane").style.mixBlendMode = "multiply";
+      map.createPane("prefStrokePane");
+      map.getPane("prefStrokePane").style.zIndex = 460;
+      map.getPane("prefStrokePane").style.pointerEvents = "none";
       var snowLayer = L.tileLayer("", {
-        opacity: 0.92,
-        maxZoom: 12,
-        maxNativeZoom: 10,
-        className: "snow-overlay"
+        pane: "snowPane",
+        opacity: 1,
+        maxZoom: 10,
+        maxNativeZoom: 6,
+        minNativeZoom: 6,
+        minZoom: 5,
+        errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
       });
       snowLayer.addTo(map);
-      map.setView([37.5, 137.5], 5);
+
+      function featureId(feature) {
+        return String(feature && feature.properties && feature.properties.id || "").padStart(2, "0");
+      }
+      function largestRingBounds(feature) {
+        var geom = feature && feature.geometry;
+        if (!geom) return null;
+        var polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+        var best = null;
+        var bestArea = -1;
+        (polys || []).forEach(function (poly) {
+          var ring = poly && poly[0];
+          if (!ring || ring.length < 4) return;
+          var minX = 180, minY = 90, maxX = -180, maxY = -90;
+          ring.forEach(function (pt) {
+            if (pt[0] < minX) minX = pt[0];
+            if (pt[0] > maxX) maxX = pt[0];
+            if (pt[1] < minY) minY = pt[1];
+            if (pt[1] > maxY) maxY = pt[1];
+          });
+          var area = (maxX - minX) * (maxY - minY);
+          if (area > bestArea) {
+            bestArea = area;
+            best = L.latLngBounds([minY, minX], [maxY, maxX]);
+          }
+        });
+        return best;
+      }
 
       function showFrame(frame, index, total) {
         var template = "https://www.jma.go.jp/bosai/jmatile/data/snow/" + frame.basetime + "/none/" + frame.validtime + "/surf/snowf03h/{z}/{x}/{y}.png";
@@ -177,41 +255,64 @@
       }
 
       function paintPlace(pref, geo) {
-        document.title = pref.name + "｜今後の雪";
-        var title = document.querySelector(".led-title");
+        document.title = pref.name + "｜雪雲レーダー";
+        var place = document.querySelector("[data-place]");
         var point = document.querySelector(".led-point");
         var area = document.querySelector("[data-panel-area]");
-        if (title) title.textContent = pref.name + "｜今後の雪";
+        if (place) place.textContent = pref.name;
         if (point) point.textContent = pref.name;
         if (area) area.textContent = pref.name;
-        if (!geo) {
-          map.setView([pref.centerLatitude, pref.centerLongitude], pref.national ? 5 : pref.defaultZoom);
+        var id = String(pref.id || "").padStart(2, "0");
+        if (geo) {
+          L.geoJSON(geo, {
+            pane: "prefFillPane",
+            interactive: false,
+            smoothFactor: 0,
+            style: function (feature) {
+              var hit = pref.national || featureId(feature) === id;
+              return {
+                stroke: false,
+                fillColor: hit ? "#d5d8dc" : "#b4b8be",
+                fillOpacity: hit ? 0.96 : 0.7
+              };
+            }
+          }).addTo(map);
+          L.geoJSON(geo, {
+            pane: "prefStrokePane",
+            interactive: false,
+            smoothFactor: 0,
+            style: function (feature) {
+              var hit = pref.national || featureId(feature) === id;
+              return {
+                fill: false,
+                color: hit ? "#3d424a" : "#7a8088",
+                weight: pref.national ? 1.4 : (hit ? 3.2 : 1.5),
+                opacity: 1,
+                lineJoin: "round",
+                lineCap: "round"
+              };
+            }
+          }).addTo(map);
+        }
+        var bounds = null;
+        if (pref.national && pref.bounds) {
+          bounds = L.latLngBounds([pref.bounds.south, pref.bounds.west], [pref.bounds.north, pref.bounds.east]);
+        } else if (geo) {
+          geo.features.forEach(function (feature) {
+            if (featureId(feature) !== id) return;
+            var box = largestRingBounds(feature);
+            if (box) bounds = bounds ? bounds.extend(box) : box;
+          });
+        }
+        if (bounds && bounds.isValid()) {
+          map.fitBounds(bounds, {
+            padding: pref.national ? [10, 10] : [6, 6],
+            maxZoom: pref.national ? 6 : Math.min(10, Math.round(9.5 + (Number(pref.zoomBoost) || 0))),
+            animate: false
+          });
           return;
         }
-        var id = String(pref.id || "").padStart(2, "0");
-        var layer = L.geoJSON(geo, {
-          interactive: false,
-          style: function (feature) {
-            var hit = pref.national || String(feature.properties && feature.properties.id || "").padStart(2, "0") === id;
-            return {
-              color: hit ? "#243044" : "#7a8088",
-              weight: hit ? 2.2 : 1,
-              fillColor: "#f4f7fb",
-              fillOpacity: hit ? 0.08 : 0.35
-            };
-          }
-        }).addTo(map);
-        var bounds = null;
-        layer.eachLayer(function (item) {
-          var fid = String(item.feature && item.feature.properties && item.feature.properties.id || "").padStart(2, "0");
-          if (pref.national || fid === id) {
-            var box = item.getBounds();
-            bounds = bounds ? bounds.extend(box) : box;
-          }
-        });
-        if (bounds && bounds.isValid()) {
-          map.fitBounds(bounds, { padding: [12, 12], maxZoom: pref.national ? 6 : 9, animate: false });
-        }
+        map.setView([pref.centerLatitude, pref.centerLongitude], pref.national ? 5 : (pref.defaultZoom || 8), { animate: false });
       }
 
       Promise.all([
