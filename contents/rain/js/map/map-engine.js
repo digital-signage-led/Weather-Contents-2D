@@ -442,7 +442,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
       return new Promise((resolve) => {
         const layer = L.tileLayer(urlTemplate, {
           pane: "rainPane",
-          opacity: 0,
+          opacity: 1,
           maxZoom: 10,
           maxNativeZoom: nativeZoom,
           minZoom: 5,
@@ -457,26 +457,31 @@ export async function createMap(container, { prefecture, point, interactive = fa
           className: "rain-overlay",
           errorTileUrl: TRANSPARENT
         });
+        /* any3d を切っていると、ズーム6のタイルが地図より広いときに縮小されず日本から外れる。 */
+        layer._setZoomTransform = function (level, center, zoom) {
+          const scale = this._map.getZoomScale(zoom, level.zoom);
+          const origin = level.origin.multiplyBy(scale).subtract(this._map._getNewPixelOrigin(center, zoom)).round();
+          const el = level.el;
+          el.style.left = "0px";
+          el.style.top = "0px";
+          el.style.transformOrigin = "0 0";
+          el.style.transform = `translate(${origin.x}px,${origin.y}px) scale(${scale})`;
+        };
         let done = false;
         let rainTiles = 0;
-        const release = (useLayer, clearExisting = false) => {
+        const release = (useLayer) => {
           if (done) return;
           done = true;
           incoming = null;
           if (useLayer) {
-            layer.setOpacity(1);
             if (overlay && overlay !== layer) {
               try { map.removeLayer(overlay); } catch { /* ignore */ }
             }
             overlay = layer;
             overlayUrl = urlTemplate;
+            layer._setZoomTransforms?.(map.getCenter(), map.getZoom());
           } else {
             try { map.removeLayer(layer); } catch { /* ignore */ }
-            if (clearExisting && overlay) {
-              try { map.removeLayer(overlay); } catch { /* ignore */ }
-              overlay = null;
-              overlayUrl = "";
-            }
           }
           resolve();
         };
@@ -510,6 +515,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
           img.removeAttribute("alt");
         });
         layer.addTo(map);
+        layer._setZoomTransforms?.(map.getCenter(), map.getZoom());
         window.setTimeout(() => {
           if (done) return;
           if (rainTiles > 0) release(true);
