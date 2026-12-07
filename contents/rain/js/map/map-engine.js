@@ -164,25 +164,36 @@ function geoFeatureBounds(L, geo, pref) {
   return feature ? largestRingBounds(L, feature) : null;
 }
 
+function fitInside(map, bounds, padY, padX, maxZoom) {
+  const size = map.getSize();
+  if (!size || size.x < 20 || size.y < 20) {
+    map.fitBounds(bounds, { padding: [padY, padX], maxZoom, animate: false });
+    return;
+  }
+  const nw = map.project(bounds.getNorthWest(), 0);
+  const se = map.project(bounds.getSouthEast(), 0);
+  const scale = Math.min(
+    Math.max(1, size.x - padX * 2) / Math.abs(se.x - nw.x),
+    Math.max(1, size.y - padY * 2) / Math.abs(se.y - nw.y)
+  );
+  const snap = map.options.zoomSnap || 0.25;
+  const raw = map.getScaleZoom(scale, 0);
+  const zoom = Math.max(map.getMinZoom(), Math.min(maxZoom, Math.floor((raw + 1e-6) / snap) * snap));
+  map.setView(bounds.getCenter(), zoom, { animate: false });
+}
+
 function applyPrefView(map, L, pref, point, geo) {
   if (!pref?.national && isRemotePoint(pref, point)) {
     map.setView([point.latitude, point.longitude], clampRainZoom(zoomForPoint(pref, point), pref), { animate: false });
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([23.6, 113.5], [51.4, 147.6])
+    ? L.latLngBounds([24.0, 120.2], [50.8, 146.6])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
-    map.fitBounds(bounds, {
-      padding: pref.national ? [20, 28] : [6, 6],
-      maxZoom: prefMaxZoom(pref),
-      animate: false
-    });
-    if (pref.national) {
-      const edge = map.latLngToContainerPoint([36.5, 120.5]);
-      const margin = 56;
-      if (edge && edge.x < margin) map.panBy([edge.x - margin, 0], { animate: false });
-    } else {
+    if (pref.national) fitInside(map, bounds, 10, 14, prefMaxZoom(pref));
+    else {
+      map.fitBounds(bounds, { padding: [6, 6], maxZoom: prefMaxZoom(pref), animate: false });
       map.setZoom(clampRainZoom(map.getZoom(), pref), { animate: false });
     }
     return;
@@ -354,6 +365,11 @@ export async function createMap(container, { prefecture, point, interactive = fa
     zoomAnimation: false,
     markerZoomAnimation: false
   });
+  map._limitZoom = function (zoom) {
+    const snap = this.options.zoomSnap || 0;
+    const next = snap ? Math.round(Number(zoom) / snap) * snap : Number(zoom);
+    return Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), next));
+  };
   map.getContainer().style.background = SEA;
   map.createPane("prefFillPane");
   map.getPane("prefFillPane").style.zIndex = 350;
