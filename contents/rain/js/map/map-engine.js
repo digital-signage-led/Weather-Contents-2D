@@ -170,15 +170,21 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([24.2, 120.3], [50.2, 146.8])
+    ? L.latLngBounds([23.6, 113.5], [51.4, 147.6])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     map.fitBounds(bounds, {
-      padding: pref.national ? [12, 12] : [6, 6],
+      padding: pref.national ? [20, 28] : [6, 6],
       maxZoom: prefMaxZoom(pref),
       animate: false
     });
-    if (!pref.national) map.setZoom(clampRainZoom(map.getZoom(), pref), { animate: false });
+    if (pref.national) {
+      const edge = map.latLngToContainerPoint([36.5, 120.5]);
+      const margin = 56;
+      if (edge && edge.x < margin) map.panBy([edge.x - margin, 0], { animate: false });
+    } else {
+      map.setZoom(clampRainZoom(map.getZoom(), pref), { animate: false });
+    }
     return;
   }
   map.setView(mapCenter(pref, point), clampRainZoom(pref.defaultZoom, pref), { animate: false });
