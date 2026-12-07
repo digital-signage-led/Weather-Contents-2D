@@ -105,6 +105,7 @@
     document.title = pref.name + "｜雨雲レーダー";
     document.documentElement.classList.remove("is-boot");
     fetch("data/japan-prefectures-signage.geojson").catch(function () {});
+    fetch("data/neighbors-signage.geojson").catch(function () {});
   }
 
   function paintAdmin() {

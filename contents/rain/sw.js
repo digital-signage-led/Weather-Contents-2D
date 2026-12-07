@@ -1,4 +1,4 @@
-const CACHE_VERSION = "rain-radar-signage-v10";
+const CACHE_VERSION = "rain-radar-signage-v11";
 const TILE_CACHE = "rain-radar-tiles-v2";
 const TILE_LIMIT = 180;
 
@@ -26,6 +26,7 @@ const SHELL = [
   "./vendor/leaflet/leaflet.js",
   "./vendor/leaflet/leaflet.css",
   "./data/japan-prefectures-signage.geojson",
+  "./data/neighbors-signage.geojson",
   "./data/published-settings.json"
 ];
 

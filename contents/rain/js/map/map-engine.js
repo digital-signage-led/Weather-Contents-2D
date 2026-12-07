@@ -4,6 +4,7 @@
  */
 
 const PREF_GEOJSON = new URL("../../data/japan-prefectures-signage.geojson", import.meta.url).href;
+const NEIGHBOR_GEOJSON = new URL("../../data/neighbors-signage.geojson", import.meta.url).href;
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 const SEA = "#6e9bb8";
 
@@ -38,21 +39,35 @@ function loadLeaflet() {
   return leafletPromise;
 }
 
+function loadGeo(url, label) {
+  return fetch(url)
+    .then((res) => {
+      if (!res.ok) throw new Error(label);
+      return res.json();
+    });
+}
+
 let prefGeoPromise = null;
+let neighborGeoPromise = null;
 
 function loadPrefGeo() {
   if (!prefGeoPromise) {
-    prefGeoPromise = fetch(PREF_GEOJSON)
-      .then((res) => {
-        if (!res.ok) throw new Error("県境データを読み込めませんでした");
-        return res.json();
-      })
-      .catch((err) => {
-        prefGeoPromise = null;
-        throw err;
-      });
+    prefGeoPromise = loadGeo(PREF_GEOJSON, "県境データを読み込めませんでした").catch((err) => {
+      prefGeoPromise = null;
+      throw err;
+    });
   }
   return prefGeoPromise;
+}
+
+function loadNeighborGeo() {
+  if (!neighborGeoPromise) {
+    neighborGeoPromise = loadGeo(NEIGHBOR_GEOJSON, "隣国の地形を読み込めませんでした").catch((err) => {
+      neighborGeoPromise = null;
+      throw err;
+    });
+  }
+  return neighborGeoPromise;
 }
 
 function featurePrefId(feature) {
@@ -152,7 +167,7 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? prefLatLngBounds(L, pref)
+    ? L.latLngBounds([23.8, 123.2], [50.2, 146.6])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     map.fitBounds(bounds, {
@@ -178,8 +193,9 @@ function geometryPolys(feature) {
  * 県境は表示が変わったときだけキャンバスに描く。雨雲タイルの更新では線を作り直さない。
  * 頂点は小数のまま描き、画面上で 0.6px より近い点は落とす。
  */
-function mountCrispPrefs(map, geo) {
+function mountCrispPrefs(map, geo, neighborGeo) {
   const features = geo.features || [];
+  const neighbors = neighborGeo?.features || [];
   let style = { id: "", national: true, scale: 1 };
   let raf = 0;
 
@@ -252,6 +268,17 @@ function mountCrispPrefs(map, geo) {
     const focus = national ? features : features.filter((feature) => featurePrefId(feature) === id);
     const fillCtx = prepare(fillCanvas, size, pane, dpr);
     const strokeCtx = prepare(strokeCanvas, size, pane, dpr);
+    if (neighbors.length) {
+      addRings(fillCtx, neighbors, zoom, origin, pane);
+      fillCtx.fillStyle = "rgba(186,192,198,0.92)";
+      fillCtx.fill();
+      addRings(strokeCtx, neighbors, zoom, origin, pane);
+      strokeCtx.strokeStyle = "#7a8088";
+      strokeCtx.lineWidth = 1.05 * Math.max(scale, 1);
+      strokeCtx.lineJoin = "round";
+      strokeCtx.lineCap = "round";
+      strokeCtx.stroke();
+    }
     const paintGroup = (group, focused) => {
       if (!group.length) return;
       addRings(fillCtx, group, zoom, origin, pane);
@@ -285,7 +312,10 @@ export async function createMap(container, { prefecture, point, interactive = fa
   const L = await loadLeaflet();
   /* translate3d だと県境がビットマップ化されてガビガビになる */
   L.Browser.any3d = false;
-  const prefGeo = await loadPrefGeo().catch(() => null);
+  const [prefGeo, neighborGeo] = await Promise.all([
+    loadPrefGeo().catch(() => null),
+    loadNeighborGeo().catch(() => null)
+  ]);
   await waitSize(container);
   if (container._leaflet_id) {
     try {
@@ -326,7 +356,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
   map.getPane("prefStrokePane").style.zIndex = 460;
   map.getPane("prefStrokePane").style.pointerEvents = "none";
 
-  const crisp = prefGeo ? mountCrispPrefs(map, prefGeo) : null;
+  const crisp = prefGeo ? mountCrispPrefs(map, prefGeo, neighborGeo) : null;
   const viewScale = () => {
     const raw = Number(container.closest(".led-screen")?.style.getPropertyValue("--layout-scale"));
     return raw > 0 ? raw : 1;
@@ -507,6 +537,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
   if (q.get("embed") === "1" || q.get("preview") === "1" || window.self !== window.top) {
     loadLeaflet();
     loadPrefGeo();
+    loadNeighborGeo();
   }
 }
 
