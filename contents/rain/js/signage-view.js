@@ -1,8 +1,9 @@
 import { renderRainCombined, staticPanelHtml } from "./contents/rain-combined.js";
+import { intensityLegend } from "./contents/shared-ui.js";
 import { getContent } from "./data/contents.js";
 import { defaultPoint, getPoint } from "./data/observation-points.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207j";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207k";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
 import { applyDesignTokens, fitFixedScreen, measureVisibleBox, sharpFrame, FIXED_DESIGN } from "./viewport.js?v=20261202m";
@@ -30,18 +31,21 @@ function screenHtml() {
       <div class="led-body">
         <div class="map-stage">
           <div class="map-canvas"></div>
+          <div class="map-legend"><div class="legend">${intensityLegend()}</div></div>
           <div class="map-timebar">
-            <div class="time-bar-head">
-              <span data-kind>現在</span>
+            <div class="time-bar-now">
               <strong data-frame-clock>--</strong>
+              <span data-kind>（現在）</span>
             </div>
-            <div class="time-bar-track">
-              <i data-timebar-fill></i>
-              <b data-timebar-knob></b>
-            </div>
-            <div class="time-bar-axis">
-              <span data-timebar-start>--</span>
-              <span data-timebar-end>--</span>
+            <div class="time-bar-main">
+              <div class="time-bar-track">
+                <i data-timebar-fill></i>
+                <b data-timebar-knob></b>
+              </div>
+              <div class="time-bar-axis">
+                <span data-timebar-start>--</span>
+                <span data-timebar-end>--</span>
+              </div>
             </div>
           </div>
         </div>

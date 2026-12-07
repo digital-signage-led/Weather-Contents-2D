@@ -85,9 +85,9 @@ function applyPanel(panel, html) {
 
 function kindLabel(frame, nowDate) {
   const date = frameDate(frame);
-  if (!date || !nowDate) return "雨雲";
+  if (!date || !nowDate) return "（雨雲）";
   const min = Math.round((date.getTime() - nowDate.getTime()) / 60000);
-  return min <= 0 ? "現在" : `+${min}分`;
+  return min <= 0 ? "（現在）" : `（+${min}分）`;
 }
 
 function prefetchIcon(url) {

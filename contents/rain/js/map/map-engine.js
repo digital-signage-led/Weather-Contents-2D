@@ -230,6 +230,53 @@ function mountCrispPrefs(map, geo, neighborGeo) {
   const fillCanvas = makeCanvas("prefFillPane");
   const strokeCanvas = makeCanvas("prefStrokePane");
 
+  const neighborClipEdge = (pt) => {
+    const x = pt[0];
+    const y = pt[1];
+    if (Math.abs(x - 100) < 0.08 || Math.abs(x - 170) < 0.08) return `x${Math.round(x)}`;
+    if (Math.abs(y - 10) < 0.08 || Math.abs(y - 65) < 0.08) return `y${Math.round(y)}`;
+    return "";
+  };
+
+  const addNeighborCoasts = (ctx, group, zoom, origin, pane) => {
+    ctx.beginPath();
+    for (const feature of group) {
+      for (const poly of geometryPolys(feature)) {
+        for (const ring of poly || []) {
+          if (!ring || ring.length < 2) continue;
+          let started = false;
+          let prevPx = null;
+          for (let i = 0; i < ring.length - 1; i += 1) {
+            const a = ring[i];
+            const b = ring[i + 1];
+            const edgeA = neighborClipEdge(a);
+            if (edgeA && edgeA === neighborClipEdge(b)) {
+              started = false;
+              prevPx = null;
+              continue;
+            }
+            const project = (pt) => {
+              const p = map.project([pt[1], pt[0]], zoom);
+              return [p.x - origin.x + pane.x, p.y - origin.y + pane.y];
+            };
+            const pa = project(a);
+            const pb = project(b);
+            if (!started) {
+              ctx.moveTo(pa[0], pa[1]);
+              started = true;
+            } else if (!prevPx || Math.hypot(pa[0] - prevPx[0], pa[1] - prevPx[1]) >= 0.6) {
+              ctx.lineTo(pa[0], pa[1]);
+            }
+            if (!prevPx || Math.hypot(pb[0] - prevPx[0], pb[1] - prevPx[1]) >= 0.6) {
+              ctx.lineTo(pb[0], pb[1]);
+              prevPx = pb;
+            }
+          }
+        }
+      }
+    }
+  };
+
   const addRings = (ctx, group, zoom, origin, pane) => {
     ctx.beginPath();
     for (const feature of group) {
@@ -292,7 +339,7 @@ function mountCrispPrefs(map, geo, neighborGeo) {
       addRings(fillCtx, neighbors, zoom, origin, pane);
       fillCtx.fillStyle = "rgba(186,192,198,0.92)";
       fillCtx.fill();
-      addRings(strokeCtx, neighbors, zoom, origin, pane);
+      addNeighborCoasts(strokeCtx, neighbors, zoom, origin, pane);
       strokeCtx.strokeStyle = "#7a8088";
       strokeCtx.lineWidth = 1.05 * Math.max(scale, 1);
       strokeCtx.lineJoin = "round";

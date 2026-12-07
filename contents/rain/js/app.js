@@ -1,6 +1,6 @@
 import { getContent } from "./data/contents.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261207j";
+import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261207k";
 import { settingsForPreview } from "./store.js";
 import { applyDesignTokens, designSize, sharpFrame } from "./viewport.js?v=20261202m";
 
