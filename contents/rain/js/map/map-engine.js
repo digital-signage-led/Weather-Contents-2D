@@ -188,7 +188,7 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([23.6, 119.8], [54.6, 149.4])
+    ? L.latLngBounds([24.0, 118.0], [46.2, 146.5])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     if (pref.national) fitInside(map, bounds, 8, 8, prefMaxZoom(pref));

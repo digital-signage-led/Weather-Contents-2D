@@ -3,7 +3,7 @@ import { intensityLegend } from "./contents/shared-ui.js";
 import { getContent } from "./data/contents.js";
 import { defaultPoint, getPoint } from "./data/observation-points.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207k";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261207l";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
 import { applyDesignTokens, fitFixedScreen, measureVisibleBox, sharpFrame, FIXED_DESIGN } from "./viewport.js?v=20261202m";
