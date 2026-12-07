@@ -178,7 +178,7 @@ function fitInside(map, bounds, padY, padX, maxZoom) {
   );
   const snap = map.options.zoomSnap || 0.25;
   const raw = map.getScaleZoom(scale, 0);
-  const zoom = Math.max(map.getMinZoom(), Math.min(maxZoom, Math.floor((raw + 1e-6) / snap) * snap));
+  const zoom = Math.max(map.getMinZoom(), Math.min(maxZoom, Math.round(raw / snap) * snap));
   map.setView(bounds.getCenter(), zoom, { animate: false });
 }
 
@@ -188,10 +188,10 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([24.0, 120.2], [50.8, 146.6])
+    ? L.latLngBounds([23.6, 119.8], [54.6, 149.4])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
-    if (pref.national) fitInside(map, bounds, 10, 14, prefMaxZoom(pref));
+    if (pref.national) fitInside(map, bounds, 8, 8, prefMaxZoom(pref));
     else {
       map.fitBounds(bounds, { padding: [6, 6], maxZoom: prefMaxZoom(pref), animate: false });
       map.setZoom(clampRainZoom(map.getZoom(), pref), { animate: false });
