@@ -131,6 +131,21 @@
         var fitFrame = function () {
           var w = window.innerWidth || DESIGN_W;
           var h = window.innerHeight || DESIGN_H;
+          if (compact) {
+            var fitted = Math.min(w / DESIGN_W, h / DESIGN_H);
+            var width = Math.max(1, Math.round(DESIGN_W * fitted));
+            var height = Math.max(1, Math.round(DESIGN_H * fitted));
+            frame.style.cssText = [
+              "position:absolute",
+              "left:" + Math.round((w - width) / 2) + "px",
+              "top:" + Math.round((h - height) / 2) + "px",
+              "width:" + width + "px",
+              "height:" + height + "px",
+              "border:0",
+              "transform:none"
+            ].join(";");
+            return;
+          }
           var scale = Math.min(w / DESIGN_W, h / DESIGN_H);
           frame.style.cssText = [
             "position:absolute", "left:0", "top:0", "border:0",
@@ -151,8 +166,15 @@
       screen.classList.toggle("is-panel-off", compact);
       screen.dataset.resolution = compact ? "728x620" : "1920x1080";
       if (panel) panel.hidden = compact;
-      screen.style.width = DESIGN_W + "px";
-      screen.style.height = DESIGN_H + "px";
+      if (compact) {
+        var layoutScale = Math.min((window.innerWidth || DESIGN_W) / DESIGN_W, (window.innerHeight || DESIGN_H) / DESIGN_H);
+        screen.style.setProperty("--layout-scale", String(layoutScale));
+        screen.style.width = Math.max(1, Math.round(DESIGN_W * layoutScale)) + "px";
+        screen.style.height = Math.max(1, Math.round(DESIGN_H * layoutScale)) + "px";
+      } else {
+        screen.style.width = DESIGN_W + "px";
+        screen.style.height = DESIGN_H + "px";
+      }
 
       var WEEK = ["日", "月", "火", "水", "木", "金", "土"];
       function parseUtc(stamp) {
@@ -180,6 +202,7 @@
         return p.hour + ":" + p.minute;
       }
 
+      L.Browser.any3d = false;
       var map = L.map("snow-map", {
         zoomControl: false,
         attributionControl: false,
@@ -243,6 +266,111 @@
         return best;
       }
 
+      var crispPrefs = null;
+      function geometryPolys(feature) {
+        var geom = feature && feature.geometry;
+        if (!geom) return [];
+        if (geom.type === "Polygon") return [geom.coordinates];
+        if (geom.type === "MultiPolygon") return geom.coordinates || [];
+        return [];
+      }
+      function mountCrisp(geo) {
+        var features = geo.features || [];
+        var style = { id: "", national: true };
+        var raf = 0;
+        function makeCanvas(paneName) {
+          var canvas = document.createElement("canvas");
+          canvas.className = "pref-crisp";
+          canvas.style.position = "absolute";
+          canvas.style.pointerEvents = "none";
+          map.getPane(paneName).appendChild(canvas);
+          return canvas;
+        }
+        var fillCanvas = makeCanvas("prefFillPane");
+        var strokeCanvas = makeCanvas("prefStrokePane");
+        function addRings(ctx, group, zoom, origin, pane) {
+          ctx.beginPath();
+          group.forEach(function (feature) {
+            geometryPolys(feature).forEach(function (poly) {
+              (poly || []).forEach(function (ring) {
+                if (!ring || ring.length < 4) return;
+                var started = false;
+                var prev = null;
+                for (var i = 0; i < ring.length; i += 1) {
+                  var p = map.project([ring[i][1], ring[i][0]], zoom);
+                  var x = p.x - origin.x + pane.x;
+                  var y = p.y - origin.y + pane.y;
+                  var last = i === ring.length - 1;
+                  if (prev && !last && Math.hypot(x - prev[0], y - prev[1]) < 0.6) continue;
+                  if (!started) {
+                    ctx.moveTo(x, y);
+                    started = true;
+                  } else {
+                    ctx.lineTo(x, y);
+                  }
+                  prev = [x, y];
+                }
+                if (started) ctx.closePath();
+              });
+            });
+          });
+        }
+        function prepare(canvas, size, pane, dpr) {
+          var width = Math.round(size.x * dpr);
+          var height = Math.round(size.y * dpr);
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+          }
+          canvas.style.left = (-pane.x) + "px";
+          canvas.style.top = (-pane.y) + "px";
+          canvas.style.width = size.x + "px";
+          canvas.style.height = size.y + "px";
+          var ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, size.x, size.y);
+          return ctx;
+        }
+        function redraw() {
+          if (!map._loaded || !map._mapPane) return;
+          var size = map.getSize();
+          if (!size || size.x < 2 || size.y < 2) return;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var zoom = map.getZoom();
+          var origin = map.getPixelOrigin();
+          var pane = map._getMapPanePos();
+          var rest = style.national ? [] : features.filter(function (feature) { return featureId(feature) !== style.id; });
+          var focus = style.national ? features : features.filter(function (feature) { return featureId(feature) === style.id; });
+          var fillCtx = prepare(fillCanvas, size, pane, dpr);
+          var strokeCtx = prepare(strokeCanvas, size, pane, dpr);
+          function paintGroup(group, focused) {
+            if (!group.length) return;
+            addRings(fillCtx, group, zoom, origin, pane);
+            fillCtx.fillStyle = focused ? "rgba(213,216,220,0.96)" : "rgba(180,184,190,0.7)";
+            fillCtx.fill();
+            addRings(strokeCtx, group, zoom, origin, pane);
+            strokeCtx.strokeStyle = focused ? "#3a414a" : "#7a8088";
+            strokeCtx.lineWidth = focused && !style.national ? 2.2 : 1.15;
+            strokeCtx.lineJoin = "round";
+            strokeCtx.lineCap = "round";
+            strokeCtx.stroke();
+          }
+          paintGroup(rest, false);
+          paintGroup(focus, true);
+        }
+        function schedule() {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(redraw);
+        }
+        map.on("moveend zoomend viewreset resize", schedule);
+        return {
+          paint: function (pref) {
+            style = { id: String(pref && pref.id || "").padStart(2, "0"), national: !!(pref && pref.national) };
+            schedule();
+          }
+        };
+      }
+
       function showFrame(frame, index, total) {
         var template = "https://www.jma.go.jp/bosai/jmatile/data/snow/" + frame.basetime + "/none/" + frame.validtime + "/surf/snowf03h/{z}/{x}/{y}.png";
         snowLayer.setUrl(template);
@@ -266,38 +394,7 @@
         if (place) place.textContent = pref.name;
         if (point) point.textContent = pref.name;
         if (area) area.textContent = pref.name;
-        var id = String(pref.id || "").padStart(2, "0");
-        if (geo) {
-          L.geoJSON(geo, {
-            pane: "prefFillPane",
-            interactive: false,
-            smoothFactor: 0,
-            style: function (feature) {
-              var hit = pref.national || featureId(feature) === id;
-              return {
-                stroke: false,
-                fillColor: hit ? "#d5d8dc" : "#b4b8be",
-                fillOpacity: hit ? 0.96 : 0.7
-              };
-            }
-          }).addTo(map);
-          L.geoJSON(geo, {
-            pane: "prefStrokePane",
-            interactive: false,
-            smoothFactor: 0,
-            style: function (feature) {
-              var hit = pref.national || featureId(feature) === id;
-              return {
-                fill: false,
-                color: hit ? "#3d424a" : "#7a8088",
-                weight: pref.national ? 1.4 : (hit ? 3.2 : 1.5),
-                opacity: 1,
-                lineJoin: "round",
-                lineCap: "round"
-              };
-            }
-          }).addTo(map);
-        }
+        if (geo && !crispPrefs) crispPrefs = mountCrisp(geo);
         var bounds = null;
         if (pref.national && pref.bounds) {
           bounds = L.latLngBounds([pref.bounds.south, pref.bounds.west], [pref.bounds.north, pref.bounds.east]);
@@ -314,9 +411,10 @@
             maxZoom: pref.national ? 6 : Math.min(10, Math.round(9.5 + (Number(pref.zoomBoost) || 0))),
             animate: false
           });
-          return;
+        } else {
+          map.setView([pref.centerLatitude, pref.centerLongitude], pref.national ? 5 : (pref.defaultZoom || 8), { animate: false });
         }
-        map.setView([pref.centerLatitude, pref.centerLongitude], pref.national ? 5 : (pref.defaultZoom || 8), { animate: false });
+        if (crispPrefs) crispPrefs.paint(pref);
       }
 
       Promise.all([
@@ -324,7 +422,7 @@
           if (!res.ok) throw new Error("times");
           return res.json();
         }),
-        fetch("../rain/data/japan-prefectures.geojson").then(function (res) {
+        fetch("../rain/data/japan-prefectures-signage.geojson").then(function (res) {
           if (!res.ok) throw new Error("geo");
           return res.json();
         }),
