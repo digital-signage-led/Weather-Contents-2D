@@ -7,10 +7,9 @@ const PREF_GEOJSON = new URL("../../data/japan-prefectures-signage.geojson", imp
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 const SEA = "#6e9bb8";
 
-function nativeZoomFor(urlTemplate) {
-  if (/\/rasrf\/.*\/immed\//.test(urlTemplate)) return 8;
-  if (/\/rasrf\//.test(urlTemplate)) return 6;
-  return 10;
+function nativeZoomFor() {
+  /* 気象庁の降水タイルはズーム6だけに雨が入っている。それ以外は透明な空タイル。 */
+  return 6;
 }
 
 function tileLooksPresent(img) {
@@ -417,7 +416,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
           maxZoom: 10,
           maxNativeZoom: nativeZoom,
           minZoom: 5,
-          minNativeZoom: 5,
+          minNativeZoom: nativeZoom,
           zoomOffset: 0,
           zoomReverse: false,
           tileSize: 256,
