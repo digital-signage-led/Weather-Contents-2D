@@ -15,7 +15,8 @@
     .led-screen.is-compact { --title-scale: 0.36; --font-scale: 0.42; --pad-scale: 0.5; }
     .led-screen.is-compact .led-title-bar,
     .led-screen.is-compact .led-sub-bar { min-height: 34px; gap: 10px; }
-    .led-screen.is-compact .led-body { grid-template-columns: minmax(0, 1.35fr) 220px; gap: 8px; }
+    .led-screen.is-compact .led-body { grid-template-columns: 1fr; gap: 8px; }
+    .led-screen.is-compact .info-panel { display: none !important; }
     .led-screen.is-compact .info-panel { padding: 10px 10px 8px; gap: 8px; }
     .led-screen.is-compact .legend-step em { font-size: 11px; }
     .led-screen .led-title {
@@ -144,9 +145,12 @@
       }
 
       var screen = document.querySelector(".led-screen");
+      var panel = screen.querySelector(".info-panel");
       screen.classList.toggle("is-compact", compact);
       screen.classList.toggle("is-portrait", compact);
+      screen.classList.toggle("is-panel-off", compact);
       screen.dataset.resolution = compact ? "728x620" : "1920x1080";
+      if (panel) panel.hidden = compact;
       screen.style.width = DESIGN_W + "px";
       screen.style.height = DESIGN_H + "px";
 
