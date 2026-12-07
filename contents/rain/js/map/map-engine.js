@@ -115,8 +115,11 @@ function snapRainZoom(zoom) {
   return Math.round((Number(zoom) || 8) * 4) / 4;
 }
 
-function clampRainZoom(zoom, pref) {
-  return Math.min(prefMaxZoom(pref), Math.max(5, snapRainZoom(zoom)));
+function clampRainZoom(zoom, pref, fit = false) {
+  const min = pref?.national ? 3 : 5;
+  const steps = (Number(zoom) || 8) * 4;
+  const snapped = (fit && pref?.national ? Math.floor(steps) : Math.round(steps)) / 4;
+  return Math.min(prefMaxZoom(pref), Math.max(min, snapped));
 }
 
 function prefLatLngBounds(L, pref) {
@@ -167,15 +170,15 @@ function applyPrefView(map, L, pref, point, geo) {
     return;
   }
   const bounds = pref.national
-    ? L.latLngBounds([23.8, 123.2], [50.2, 146.6])
+    ? L.latLngBounds([22.2, 122.2], [53.0, 147.5])
     : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     map.fitBounds(bounds, {
-      padding: pref.national ? [10, 10] : [6, 6],
+      padding: pref.national ? [18, 18] : [6, 6],
       maxZoom: prefMaxZoom(pref),
       animate: false
     });
-    map.setZoom(clampRainZoom(map.getZoom(), pref), { animate: false });
+    map.setZoom(clampRainZoom(map.getZoom(), pref, true), { animate: false });
     return;
   }
   map.setView(mapCenter(pref, point), clampRainZoom(pref.defaultZoom, pref), { animate: false });
@@ -337,7 +340,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
     boxZoom: false,
     keyboard: false,
     tap: false,
-    minZoom: 5,
+    minZoom: 3,
     maxZoom: 10,
     zoomSnap: 0.25,
     zoomDelta: 0.25,
@@ -445,7 +448,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
           opacity: 1,
           maxZoom: 10,
           maxNativeZoom: nativeZoom,
-          minZoom: 5,
+          minZoom: 3,
           minNativeZoom: nativeZoom,
           zoomOffset: 0,
           zoomReverse: false,
