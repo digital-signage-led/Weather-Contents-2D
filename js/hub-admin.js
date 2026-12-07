@@ -167,14 +167,7 @@ function ensurePlace() {
 }
 
 function pageUrl() {
-  const params = new URLSearchParams();
-  params.set("category", state.categoryId);
-  params.set("content", state.contentId);
-  params.set("area", state.areaSlug);
-  if (state.placeId) params.set("place", state.placeId);
-  if (supportsOrient() && state.orient === "portrait") params.set("orient", "portrait");
-  if (supportsResolution()) params.set("res", state.resolution);
-  return `${location.origin}${location.pathname}?${params.toString()}`;
+  return new URL(previewSrc(), location.href).href;
 }
 
 function renderCategoryNav() {

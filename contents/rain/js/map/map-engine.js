@@ -3,7 +3,7 @@
  * 親要素の CSS transform は Leaflet タイル欠けの原因になるため使わない。
  */
 
-const PREF_GEOJSON = new URL("../../data/japan-prefectures.geojson", import.meta.url).href;
+const PREF_GEOJSON = new URL("../../data/japan-prefectures-signage.geojson", import.meta.url).href;
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 const SEA = "#6e9bb8";
 
@@ -58,32 +58,6 @@ function loadPrefGeo() {
 
 function featurePrefId(feature) {
   return String(feature?.properties?.id || "").padStart(2, "0");
-}
-
-function fillStyle(feature, currentId, national) {
-  const focus = national || featurePrefId(feature) === currentId;
-  return {
-    stroke: false,
-    fillColor: focus ? "#d5d8dc" : "#b4b8be",
-    fillOpacity: focus ? 0.96 : 0.7,
-    /* 高精細県境を Leaflet 側で再簡略化しない */
-    smoothFactor: 0,
-    precision: 1e4
-  };
-}
-
-function strokeStyle(feature, currentId, national) {
-  const focus = national || featurePrefId(feature) === currentId;
-  return {
-    fill: false,
-    color: focus ? "#3d424a" : "#7a8088",
-    weight: national ? 1.4 : (focus ? 3.2 : 1.5),
-    opacity: 1,
-    lineJoin: "round",
-    lineCap: "round",
-    smoothFactor: 0,
-    precision: 1e4
-  };
 }
 
 function waitSize(el) {
@@ -167,33 +141,20 @@ function largestRingBounds(L, feature) {
   return best;
 }
 
-function featureBoundsForPref(L, fillLayer, pref) {
-  if (!fillLayer || !pref) return null;
-  if (pref.national) {
-    let acc = null;
-    fillLayer.eachLayer((layer) => {
-      const b = layer.getBounds?.();
-      if (!b || !b.isValid()) return;
-      acc = acc ? acc.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
-    });
-    return acc;
-  }
-  let found = null;
-  fillLayer.eachLayer((layer) => {
-    if (found || featurePrefId(layer.feature) !== pref.id) return;
-    found = largestRingBounds(L, layer.feature);
-  });
-  return found;
+function geoFeatureBounds(L, geo, pref) {
+  if (!geo || !pref || pref.national) return null;
+  const feature = geo.features.find((item) => featurePrefId(item) === pref.id);
+  return feature ? largestRingBounds(L, feature) : null;
 }
 
-function applyPrefView(map, L, pref, point, fillLayer) {
+function applyPrefView(map, L, pref, point, geo) {
   if (!pref?.national && isRemotePoint(pref, point)) {
     map.setView([point.latitude, point.longitude], clampRainZoom(zoomForPoint(pref, point), pref), { animate: false });
     return;
   }
   const bounds = pref.national
-    ? (prefLatLngBounds(L, pref) || featureBoundsForPref(L, fillLayer, pref))
-    : (featureBoundsForPref(L, fillLayer, pref) || prefLatLngBounds(L, pref));
+    ? prefLatLngBounds(L, pref)
+    : (geoFeatureBounds(L, geo, pref) || prefLatLngBounds(L, pref));
   if (bounds) {
     map.fitBounds(bounds, {
       padding: pref.national ? [10, 10] : [6, 6],
@@ -206,8 +167,125 @@ function applyPrefView(map, L, pref, point, fillLayer) {
   map.setView(mapCenter(pref, point), clampRainZoom(pref.defaultZoom, pref), { animate: false });
 }
 
+function geometryPolys(feature) {
+  const geom = feature?.geometry;
+  if (!geom) return [];
+  if (geom.type === "Polygon") return [geom.coordinates];
+  if (geom.type === "MultiPolygon") return geom.coordinates || [];
+  return [];
+}
+
+/**
+ * 県境は表示が変わったときだけキャンバスに描く。雨雲タイルの更新では線を作り直さない。
+ * 頂点は小数のまま描き、画面上で 0.6px より近い点は落とす。
+ */
+function mountCrispPrefs(map, geo) {
+  const features = geo.features || [];
+  let style = { id: "", national: true, scale: 1 };
+  let raf = 0;
+
+  const makeCanvas = (pane) => {
+    const canvas = document.createElement("canvas");
+    canvas.className = "pref-crisp";
+    canvas.style.position = "absolute";
+    canvas.style.pointerEvents = "none";
+    map.getPane(pane).appendChild(canvas);
+    return canvas;
+  };
+  const fillCanvas = makeCanvas("prefFillPane");
+  const strokeCanvas = makeCanvas("prefStrokePane");
+
+  const addRings = (ctx, group, zoom, origin, pane) => {
+    ctx.beginPath();
+    for (const feature of group) {
+      for (const poly of geometryPolys(feature)) {
+        for (const ring of poly || []) {
+          if (!ring || ring.length < 4) continue;
+          let started = false;
+          let prev = null;
+          for (let i = 0; i < ring.length; i += 1) {
+            const p = map.project([ring[i][1], ring[i][0]], zoom);
+            const x = p.x - origin.x + pane.x;
+            const y = p.y - origin.y + pane.y;
+            const last = i === ring.length - 1;
+            if (prev && !last && Math.hypot(x - prev[0], y - prev[1]) < 0.6) continue;
+            if (!started) {
+              ctx.moveTo(x, y);
+              started = true;
+            } else {
+              ctx.lineTo(x, y);
+            }
+            prev = [x, y];
+          }
+          if (started) ctx.closePath();
+        }
+      }
+    }
+  };
+
+  const prepare = (canvas, size, pane, dpr) => {
+    const width = Math.round(size.x * dpr);
+    const height = Math.round(size.y * dpr);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    canvas.style.left = `${-pane.x}px`;
+    canvas.style.top = `${-pane.y}px`;
+    canvas.style.width = `${size.x}px`;
+    canvas.style.height = `${size.y}px`;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.x, size.y);
+    return ctx;
+  };
+
+  const redraw = () => {
+    if (!map._loaded || !map._mapPane) return;
+    const size = map.getSize();
+    if (!size || size.x < 2 || size.y < 2) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const zoom = map.getZoom();
+    const origin = map.getPixelOrigin();
+    const pane = map._getMapPanePos();
+    const { id, national, scale } = style;
+    const rest = national ? [] : features.filter((feature) => featurePrefId(feature) !== id);
+    const focus = national ? features : features.filter((feature) => featurePrefId(feature) === id);
+    const fillCtx = prepare(fillCanvas, size, pane, dpr);
+    const strokeCtx = prepare(strokeCanvas, size, pane, dpr);
+    const paintGroup = (group, focused) => {
+      if (!group.length) return;
+      addRings(fillCtx, group, zoom, origin, pane);
+      fillCtx.fillStyle = focused ? "rgba(213,216,220,0.96)" : "rgba(180,184,190,0.7)";
+      fillCtx.fill();
+      addRings(strokeCtx, group, zoom, origin, pane);
+      strokeCtx.strokeStyle = focused ? "#3a414a" : "#7a8088";
+      strokeCtx.lineWidth = (focused && !national ? 2.2 : 1.15) * Math.max(scale, 1);
+      strokeCtx.lineJoin = "round";
+      strokeCtx.lineCap = "round";
+      strokeCtx.stroke();
+    };
+    paintGroup(rest, false);
+    paintGroup(focus, true);
+  };
+
+  const schedule = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(redraw);
+  };
+  map.on("moveend zoomend viewreset resize", schedule);
+  return {
+    paint(id, national, scale) {
+      style = { id: id || "", national: !!national, scale: scale || 1 };
+      schedule();
+    }
+  };
+}
+
 export async function createMap(container, { prefecture, point, interactive = false }) {
   const L = await loadLeaflet();
+  /* translate3d だと県境がビットマップ化されてガビガビになる */
+  L.Browser.any3d = false;
   const prefGeo = await loadPrefGeo().catch(() => null);
   await waitSize(container);
   if (container._leaflet_id) {
@@ -249,34 +327,16 @@ export async function createMap(container, { prefecture, point, interactive = fa
   map.getPane("prefStrokePane").style.zIndex = 460;
   map.getPane("prefStrokePane").style.pointerEvents = "none";
 
-  let fillLayer = null;
-  let strokeLayer = null;
-  const paintPrefs = () => {
-    const currentId = currentPref?.id;
-    const national = !!currentPref?.national;
-    if (fillLayer) fillLayer.setStyle((feature) => fillStyle(feature, currentId, national));
-    if (strokeLayer) {
-      strokeLayer.setStyle((feature) => strokeStyle(feature, currentId, national));
-      if (!national) {
-        strokeLayer.eachLayer((layer) => {
-          if (featurePrefId(layer.feature) === currentId) layer.bringToFront();
-        });
-      }
-    }
+  const crisp = prefGeo ? mountCrispPrefs(map, prefGeo) : null;
+  const viewScale = () => {
+    const raw = Number(container.closest(".led-screen")?.style.getPropertyValue("--layout-scale"));
+    return raw > 0 ? raw : 1;
   };
-  if (prefGeo) {
-    fillLayer = L.geoJSON(prefGeo, {
-      pane: "prefFillPane",
-      interactive: false,
-      style: (feature) => fillStyle(feature, prefecture.id, !!prefecture.national)
-    }).addTo(map);
-    strokeLayer = L.geoJSON(prefGeo, {
-      pane: "prefStrokePane",
-      interactive: false,
-      style: (feature) => strokeStyle(feature, prefecture.id, !!prefecture.national)
-    }).addTo(map);
-  }
-  applyPrefView(map, L, prefecture, point, fillLayer);
+  const paintPrefs = () => {
+    crisp?.paint(currentPref?.id, !!currentPref?.national, viewScale());
+  };
+  applyPrefView(map, L, prefecture, point, prefGeo);
+  paintPrefs();
   container._leaflet = map;
 
   let overlay = null;
@@ -294,7 +354,8 @@ export async function createMap(container, { prefecture, point, interactive = fa
     lastLayout = { w, h };
     if (sizeChanged) {
       map.invalidateSize({ animate: false, pan: false });
-      if (currentPref) applyPrefView(map, L, currentPref, currentPoint, fillLayer);
+      paintPrefs();
+      if (currentPref) applyPrefView(map, L, currentPref, currentPoint, prefGeo);
     }
     if (overlay) overlay.redraw();
   };
@@ -306,7 +367,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
       currentPref = nextPref;
       currentPoint = nextPoint;
       paintPrefs();
-      applyPrefView(map, L, nextPref, nextPoint, fillLayer);
+      applyPrefView(map, L, nextPref, nextPoint, prefGeo);
       api.setMarker(nextPoint);
       refresh();
     },
@@ -317,9 +378,9 @@ export async function createMap(container, { prefecture, point, interactive = fa
       }
       if (currentPref?.national || !nextPoint) return;
       marker = L.circleMarker([nextPoint.latitude, nextPoint.longitude], {
-        radius: 8,
+        radius: 8 * viewScale(),
         color: "#0a2f7a",
-        weight: 2,
+        weight: 2 * viewScale(),
         fillColor: "#ffd166",
         fillOpacity: 0.95
       }).addTo(map);

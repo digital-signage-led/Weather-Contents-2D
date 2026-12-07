@@ -1,8 +1,8 @@
 import { getContent } from "./data/contents.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261202k";
+import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261202s";
 import { settingsForPreview } from "./store.js";
-import { applyDesignTokens, designSize } from "./viewport.js?v=20261202k";
+import { applyDesignTokens, designSize, sharpFrame } from "./viewport.js?v=20261202m";
 
 const LAST_PREF_KEY = "rain-radar-last-pref";
 function readLastPref() {
@@ -42,6 +42,19 @@ function installStageFrame() {
     const width = view?.width || window.innerWidth;
     const height = view?.height || window.innerHeight;
     const scale = Math.min(width / design.width, height / design.height);
+    if (design.compact) {
+      const fitted = sharpFrame(design, width, height);
+      frame.style.cssText = [
+        "position:absolute",
+        `left:${fitted.left}px`,
+        `top:${fitted.top}px`,
+        `width:${fitted.width}px`,
+        `height:${fitted.height}px`,
+        "border:0",
+        "transform:none"
+      ].join(";");
+      return;
+    }
     const ox = (width - design.width * scale) / 2;
     const oy = (height - design.height * scale) / 2;
     frame.style.cssText = [

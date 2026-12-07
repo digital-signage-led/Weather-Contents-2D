@@ -2,10 +2,10 @@ import { renderRainCombined, staticPanelHtml } from "./contents/rain-combined.js
 import { getContent } from "./data/contents.js";
 import { defaultPoint, getPoint } from "./data/observation-points.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261202s";
 import { formatStamp, nextForecastRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
-import { applyDesignTokens, fitFixedScreen, measureVisibleBox, FIXED_DESIGN } from "./viewport.js";
+import { applyDesignTokens, fitFixedScreen, measureVisibleBox, sharpFrame, FIXED_DESIGN } from "./viewport.js?v=20261202m";
 
 const RENDERERS = {
   rain: renderRainCombined,
@@ -69,11 +69,12 @@ export function buildScreen(root) {
 }
 
 export function applyVisibility(els, common) {
+  const detail = els.screen.dataset.resolution !== "728x620";
   els.stamp.hidden = common.showStamp === false;
   els.point.hidden = common.showPoint === false;
-  els.panel.hidden = common.showPanel === false;
+  els.panel.hidden = !detail || common.showPanel === false;
   els.attr.hidden = common.showAttribution === false;
-  els.screen.classList.toggle("is-panel-off", common.showPanel === false);
+  els.screen.classList.toggle("is-panel-off", !detail || common.showPanel === false);
   els.screen.classList.toggle("is-legend-off", common.showLegend === false);
   els.screen.classList.toggle("is-clock-off", common.showClock === false);
 }
@@ -106,8 +107,18 @@ export async function mountSignage(root, options = {}) {
   els.screen.dataset.resolution = design.compact ? "728x620" : "1920x1080";
   els.screen.classList.toggle("is-compact", !!design.compact);
   els.screen.classList.toggle("is-portrait", !!design.compact);
-  els.screen.style.width = `${design.width}px`;
-  els.screen.style.height = `${design.height}px`;
+  const applySharpLayout = () => {
+    if (!design.compact) return false;
+    const fitted = sharpFrame(design, window.innerWidth || design.width, window.innerHeight || design.height);
+    els.screen.style.setProperty("--layout-scale", String(fitted.scale));
+    els.screen.style.width = `${fitted.width}px`;
+    els.screen.style.height = `${fitted.height}px`;
+    return true;
+  };
+  if (!applySharpLayout()) {
+    els.screen.style.width = `${design.width}px`;
+    els.screen.style.height = `${design.height}px`;
+  }
   els.title.textContent = `${prefecture.name}｜${content.name}`;
   if (!quiet) {
     els.point.textContent = prefecture.national ? "" : (point ? `県庁所在地 ${point.name}` : "");
@@ -121,6 +132,10 @@ export async function mountSignage(root, options = {}) {
   if (prefecture.national) els.point.hidden = true;
   let map = options.map || null;
   const fitTo = () => {
+    if (applySharpLayout()) {
+      map?.invalidate();
+      return;
+    }
     if (options.fit === false) return;
     const host = options.fitHost || els.root;
     const bounds = host && host !== document.body ? measureVisibleBox(host) : null;

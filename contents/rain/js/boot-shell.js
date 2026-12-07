@@ -76,15 +76,17 @@
     const cached = lastGood();
     const forecastKey = slug + ":rain_forecast:" + (pointId || pref.defaultPointId);
     const forecast = cached[forecastKey] && cached[forecastKey].payload;
-    root.innerHTML = '<article class="led-screen" data-ready="1"><header class="led-header"><div class="led-title-bar"><h1 class="led-title"></h1></div><div class="led-sub-bar"><div class="led-stamp"></div><div class="led-point"></div></div></header><div class="led-body"><div class="map-stage"><div class="map-canvas"></div><div class="map-timebar"><div class="time-bar-head"><span data-kind>現在</span><strong data-frame-clock>--</strong></div><div class="time-bar-track"><i data-timebar-fill></i><b data-timebar-knob></b></div><div class="time-bar-axis"><span data-timebar-start>--</span><span data-timebar-end>--</span></div></div></div><aside class="info-panel"></aside></div><div class="map-attribution">都道府県界 ／ 降水ナウキャスト・短時間予報 © 気象庁</div></article>';
+    root.innerHTML = '<article class="led-screen" data-ready="1" data-content="rain"><header class="led-header"><div class="led-title-bar"><h1 class="led-title"></h1></div><div class="led-sub-bar"><div class="led-stamp"></div><div class="led-point"></div></div></header><div class="led-body"><div class="map-stage"><div class="map-canvas"></div><div class="map-timebar"><div class="time-bar-head"><span data-kind>現在</span><strong data-frame-clock>--</strong></div><div class="time-bar-track"><i data-timebar-fill></i><b data-timebar-knob></b></div><div class="time-bar-axis"><span data-timebar-start>--</span><span data-timebar-end>--</span></div></div></div><aside class="info-panel"></aside></div><div class="map-attribution">都道府県界 ／ 降水ナウキャスト・短時間予報 © 気象庁</div></article>';
     const screen = root.querySelector(".led-screen");
     const compact = q.get("res") === "728x620" || q.get("res") === "620x728" || q.get("resolution") === "728x620";
     screen.classList.toggle("is-compact", compact);
     screen.classList.toggle("is-portrait", compact);
     screen.dataset.resolution = compact ? "728x620" : "1920x1080";
     if (compact) {
-      screen.style.width = "728px";
-      screen.style.height = "620px";
+      const scale = Math.min((window.innerWidth || 728) / 728, (window.innerHeight || 620) / 620);
+      screen.style.setProperty("--layout-scale", String(scale));
+      screen.style.width = Math.max(1, Math.round(728 * scale)) + "px";
+      screen.style.height = Math.max(1, Math.round(620 * scale)) + "px";
     }
     screen.querySelector(".led-title").textContent = pref.name + "｜雨雲レーダー";
     screen.querySelector(".led-point").textContent = pref.national ? "" : ("県庁所在地 " + pointName(pointId, pref));
@@ -93,16 +95,16 @@
     if (stamp) screen.querySelector(".led-stamp").textContent = fmtStamp(stamp) + "更新";
     screen.querySelector(".info-panel").innerHTML = panelHtml(pref, forecast);
     applyTokens(screen, common);
-    screen.classList.toggle("is-panel-off", common.showPanel === false);
+    screen.classList.toggle("is-panel-off", compact || common.showPanel === false);
     screen.classList.toggle("is-legend-off", common.showLegend === false);
     screen.classList.toggle("is-clock-off", common.showClock === false);
     if (common.showStamp === false) screen.querySelector(".led-stamp").hidden = true;
     if (common.showPoint === false) screen.querySelector(".led-point").hidden = true;
-    if (common.showPanel === false) screen.querySelector(".info-panel").hidden = true;
+    if (compact || common.showPanel === false) screen.querySelector(".info-panel").hidden = true;
     if (common.showAttribution === false) screen.querySelector(".map-attribution").hidden = true;
     document.title = pref.name + "｜雨雲レーダー";
     document.documentElement.classList.remove("is-boot");
-    fetch("data/japan-prefectures.geojson").catch(function () {});
+    fetch("data/japan-prefectures-signage.geojson").catch(function () {});
   }
 
   function paintAdmin() {

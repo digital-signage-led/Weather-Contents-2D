@@ -166,9 +166,10 @@ html.is-boot #boot-status { display: flex; }
   background: transparent !important;
 }
 
-.leaflet-prefFillPane path,
-.leaflet-prefStrokePane path {
+.pref-crisp,
+.pref-crisp path {
   pointer-events: none;
+  shape-rendering: geometricPrecision;
 }
 
 .info-panel {
@@ -528,111 +529,145 @@ html.is-boot #boot-status { display: flex; }
 
 .led-screen.is-compact,
 .led-screen.is-portrait {
-  width: 728px;
-  height: 620px;
+  --layout-scale: 1;
+  --u: calc(var(--layout-scale) * 1px);
   --title-scale: 0.34;
   --font-scale: 0.36;
   --pad-scale: 0.45;
+  width: calc(728 * var(--u));
+  height: calc(620 * var(--u));
 }
 .led-screen.is-compact .led-header,
-.led-screen.is-portrait .led-header { padding: 6px 8px 0; }
+.led-screen.is-portrait .led-header { padding: calc(6 * var(--u)) calc(8 * var(--u)) 0; }
 .led-screen.is-compact .led-title-bar,
 .led-screen.is-compact .led-sub-bar,
 .led-screen.is-portrait .led-title-bar,
 .led-screen.is-portrait .led-sub-bar {
-  min-height: 32px;
-  gap: 8px;
-  padding: 0 10px;
+  min-height: calc(32 * var(--u));
+  gap: calc(8 * var(--u));
+  padding: 0 calc(10 * var(--u));
 }
 .led-screen.is-compact .led-title,
 .led-screen.is-portrait .led-title {
-  font-size: 22px;
+  font-size: calc(22 * var(--u));
   letter-spacing: 0.02em;
 }
 .led-screen.is-compact .led-stamp,
 .led-screen.is-compact .led-point,
 .led-screen.is-portrait .led-stamp,
-.led-screen.is-portrait .led-point { font-size: 14px; }
+.led-screen.is-portrait .led-point { font-size: calc(14 * var(--u)); }
 .led-screen.is-compact .led-body,
 .led-screen.is-portrait .led-body {
-  grid-template-columns: minmax(0, 1.35fr) 220px;
-  gap: 6px;
-  padding: 6px 8px 4px;
+  grid-template-columns: minmax(0, 1.35fr) calc(220 * var(--u));
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
 }
 .led-screen.is-compact .map-stage,
 .led-screen.is-portrait .map-stage {
-  border-width: 2px;
-  border-radius: 8px;
+  border-width: calc(2 * var(--u));
+  border-radius: calc(8 * var(--u));
 }
 .led-screen.is-compact .info-panel,
 .led-screen.is-portrait .info-panel {
-  border-width: 2px;
-  border-radius: 8px;
-  padding: 8px 8px 6px;
-  gap: 6px;
+  border-width: calc(2 * var(--u));
+  border-radius: calc(8 * var(--u));
+  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+  gap: calc(6 * var(--u));
 }
 .led-screen.is-compact .panel-area,
-.led-screen.is-portrait .panel-area { font-size: 22px; }
+.led-screen.is-portrait .panel-area { font-size: calc(22 * var(--u)); }
 .led-screen.is-compact .wx-text,
-.led-screen.is-portrait .wx-text { font-size: 20px; }
+.led-screen.is-portrait .wx-text { font-size: calc(20 * var(--u)); }
 .led-screen.is-compact[data-content="rain"] .wx-row,
-.led-screen.is-portrait[data-content="rain"] .wx-row { grid-template-columns: 42px 1fr; }
+.led-screen.is-portrait[data-content="rain"] .wx-row { grid-template-columns: calc(42 * var(--u)) 1fr; }
 .led-screen.is-compact[data-content="rain"] .wx-icon,
 .led-screen.is-portrait[data-content="rain"] .wx-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
-  padding: 4px;
+  width: calc(42 * var(--u));
+  height: calc(42 * var(--u));
+  border-radius: calc(8 * var(--u));
+  padding: calc(4 * var(--u));
 }
 .led-screen.is-compact .temps,
 .led-screen.is-compact .section-label,
 .led-screen.is-portrait .temps,
-.led-screen.is-portrait .section-label { font-size: 12px; }
+.led-screen.is-portrait .section-label { font-size: calc(12 * var(--u)); }
 .led-screen.is-compact .temps strong,
-.led-screen.is-portrait .temps strong { font-size: 16px; }
+.led-screen.is-portrait .temps strong { font-size: calc(16 * var(--u)); }
 .led-screen.is-compact .pop-cell,
 .led-screen.is-compact .national-range div,
 .led-screen.is-portrait .pop-cell,
 .led-screen.is-portrait .national-range div {
-  padding: 4px 3px;
-  border-radius: 6px;
+  padding: calc(4 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(6 * var(--u));
 }
+.led-screen.is-compact .national-range,
+.led-screen.is-portrait .national-range { grid-template-columns: 1fr; }
 .led-screen.is-compact .pop-cell span,
 .led-screen.is-compact .national-range span,
 .led-screen.is-portrait .pop-cell span,
-.led-screen.is-portrait .national-range span { font-size: 11px; }
+.led-screen.is-portrait .national-range span { font-size: calc(11 * var(--u)); }
 .led-screen.is-compact .pop-cell strong,
-.led-screen.is-portrait .pop-cell strong { font-size: 16px; }
+.led-screen.is-portrait .pop-cell strong { font-size: calc(16 * var(--u)); }
 .led-screen.is-compact .national-range strong,
-.led-screen.is-portrait .national-range strong { font-size: 14px; }
+.led-screen.is-portrait .national-range strong {
+  font-size: calc(14 * var(--u));
+  white-space: nowrap;
+}
 .led-screen.is-compact .legend,
-.led-screen.is-portrait .legend { gap: 4px; }
+.led-screen.is-portrait .legend {
+  flex: 0 0 auto;
+  gap: calc(4 * var(--u));
+}
 .led-screen.is-compact .legend-title,
-.led-screen.is-portrait .legend-title { font-size: 12px; }
+.led-screen.is-portrait .legend-title { font-size: calc(12 * var(--u)); }
 .led-screen.is-compact .legend-scale,
-.led-screen.is-portrait .legend-scale { min-height: 36px; }
+.led-screen.is-portrait .legend-scale {
+  flex: none;
+  height: calc(48 * var(--u));
+  min-height: 0;
+}
 .led-screen.is-compact .legend-step,
-.led-screen.is-portrait .legend-step { font-size: 10px; }
+.led-screen.is-portrait .legend-step { font-size: calc(10 * var(--u)); }
 .led-screen.is-compact .legend-step i,
-.led-screen.is-portrait .legend-step i { min-height: 18px; }
+.led-screen.is-portrait .legend-step i { min-height: 0; }
 .led-screen.is-compact .legend-hint,
-.led-screen.is-portrait .legend-hint { font-size: 11px; }
+.led-screen.is-portrait .legend-hint { font-size: calc(11 * var(--u)); }
 .led-screen.is-compact .time-one,
-.led-screen.is-portrait .time-one { font-size: 11px; }
+.led-screen.is-portrait .time-one { font-size: calc(11 * var(--u)); }
 .led-screen.is-compact .time-one strong,
-.led-screen.is-portrait .time-one strong { font-size: 13px; }
+.led-screen.is-portrait .time-one strong { font-size: calc(13 * var(--u)); }
 .led-screen.is-compact .map-timebar,
-.led-screen.is-portrait .map-timebar { gap: 6px; padding: 4px 8px; }
+.led-screen.is-portrait .map-timebar { gap: calc(6 * var(--u)); padding: calc(4 * var(--u)) calc(8 * var(--u)); }
+.led-screen.is-compact .time-bar-track,
+.led-screen.is-portrait .time-bar-track { height: calc(6 * var(--u)); }
+.led-screen.is-compact .time-bar-track b,
+.led-screen.is-portrait .time-bar-track b {
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  margin: calc(-7 * var(--u)) 0 0 calc(-7 * var(--u));
+  box-shadow: 0 0 0 calc(2 * var(--u)) #1f6feb;
+}
 .led-screen.is-compact .time-bar-head span,
 .led-screen.is-compact .time-bar-axis span,
 .led-screen.is-portrait .time-bar-head span,
-.led-screen.is-portrait .time-bar-axis span { font-size: 12px; }
+.led-screen.is-portrait .time-bar-axis span { font-size: calc(12 * var(--u)); }
 .led-screen.is-compact .time-bar-head strong,
-.led-screen.is-portrait .time-bar-head strong { font-size: 16px; }
+.led-screen.is-portrait .time-bar-head strong { font-size: calc(16 * var(--u)); }
 .led-screen.is-compact .map-attribution,
 .led-screen.is-portrait .map-attribution {
-  padding: 0 8px 4px;
-  font-size: 10px;
+  padding: 0 calc(8 * var(--u)) calc(4 * var(--u));
+  font-size: calc(10 * var(--u));
 }
 
 .leaflet-container img.leaflet-tile { max-width: none !important; }
+
+/* 728×620 の雨雲レーダーは地図と左下の時刻だけ。詳細パネルは 1920×1080 のみ。 */
+.led-screen.is-compact.is-panel-off .led-body,
+.led-screen.is-portrait.is-panel-off .led-body {
+  grid-template-columns: 1fr;
+}
+.led-screen.is-compact.is-panel-off .info-panel,
+.led-screen.is-portrait.is-panel-off .info-panel,
+.info-panel[hidden] {
+  display: none !important;
+}

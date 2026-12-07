@@ -8,6 +8,20 @@ export function designSize(resolution = "") {
   return { width: FIXED_DESIGN.width, height: FIXED_DESIGN.height, compact: false };
 }
 
+/** デザイン寸法を、変形で引き伸ばさず実際のピクセル数に合わせる。 */
+export function sharpFrame(design, viewWidth, viewHeight) {
+  const scale = Math.min(viewWidth / design.width, viewHeight / design.height);
+  const width = Math.max(1, Math.round(design.width * scale));
+  const height = Math.max(1, Math.round(design.height * scale));
+  return {
+    scale,
+    width,
+    height,
+    left: Math.round((viewWidth - width) / 2),
+    top: Math.round((viewHeight - height) / 2)
+  };
+}
+
 export function readWindowSize() {
   const w = window.innerWidth || document.documentElement.clientWidth || FIXED_DESIGN.width;
   const h = window.innerHeight || document.documentElement.clientHeight || FIXED_DESIGN.height;

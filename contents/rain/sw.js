@@ -1,4 +1,4 @@
-const CACHE_VERSION = "rain-radar-signage-v7";
+const CACHE_VERSION = "rain-radar-signage-v9";
 const TILE_CACHE = "rain-radar-tiles-v2";
 const TILE_LIMIT = 180;
 
@@ -25,7 +25,7 @@ const SHELL = [
   "./js/data/observation-points.js",
   "./vendor/leaflet/leaflet.js",
   "./vendor/leaflet/leaflet.css",
-  "./data/japan-prefectures.geojson",
+  "./data/japan-prefectures-signage.geojson",
   "./data/published-settings.json"
 ];
 
@@ -118,7 +118,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (sameOrigin(url)) {
-    event.respondWith(staleWhileRevalidate(request));
+    const shell = /\.(js|css|html)$/.test(url.pathname) || url.pathname.endsWith("/");
+    event.respondWith(shell ? networkFirst(request) : staleWhileRevalidate(request));
     return;
   }
   if (isWeatherIcon(url) || isFont(url)) {
