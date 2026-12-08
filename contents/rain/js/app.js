@@ -1,6 +1,6 @@
 import { getContent } from "./data/contents.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261208b";
+import { applyVisibility, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261208c";
 import { settingsForPreview } from "./store.js";
 import { applyDesignTokens, designSize, sharpFrame } from "./viewport.js?v=20261202m";
 
@@ -25,7 +25,7 @@ document.title = `${prefecture.name}｜${content.name}`;
 document.documentElement.classList.remove("is-boot");
 
 if ("serviceWorker" in navigator && !isPreview) {
-  navigator.serviceWorker.register(new URL("../sw.js?v=20261208b", import.meta.url)).catch(() => {});
+  navigator.serviceWorker.register(new URL("../sw.js?v=20261208c", import.meta.url)).catch(() => {});
 }
 
 function installStageFrame() {
