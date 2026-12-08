@@ -117,8 +117,9 @@ html.is-boot #boot-status { display: flex; }
 .led-screen.is-portrait .map-legend {
   display: block;
   position: absolute;
-  top: calc(8 * var(--u));
+  top: auto;
   right: calc(8 * var(--u));
+  bottom: calc(40 * var(--u));
   z-index: 480;
   width: calc(248 * var(--u));
   padding: calc(6 * var(--u)) calc(8 * var(--u)) calc(4 * var(--u));
