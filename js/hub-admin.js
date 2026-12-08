@@ -357,6 +357,7 @@ function previewSrc() {
     if (place?.pointId) params.set("point", place.pointId);
     params.set("hold", "1");
     params.set("resolution", normalizeResolution(state.resolution));
+    params.set("v", "20261208i");
   } else if (category.id === "rain") {
     params.set("prefecture", area.slug);
     params.set("content", "rain");

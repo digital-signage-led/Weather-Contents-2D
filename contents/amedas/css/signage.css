@@ -680,6 +680,7 @@ html.is-boot #boot-status { display: flex; }
   align-items: center;
   gap: 2px;
   z-index: 3;
+  box-sizing: border-box;
 }
 .amedas-pin.is-selected .amedas-dot {
   width: 18px;
@@ -710,7 +711,9 @@ html.is-boot #boot-status { display: flex; }
   font-size: 36px;
   padding: 8px 14px;
   border-radius: 12px;
-  min-width: 2.6em;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   text-align: center;
 }
 .led-screen[data-content="amedas_temp"] .amedas-pin.is-selected strong {

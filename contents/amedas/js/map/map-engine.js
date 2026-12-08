@@ -208,9 +208,17 @@ function estimateLabelSize(row, showLabels) {
   const hasArrow = row.arrowDeg != null && !!label;
   if (!label && !name) return null;
   const selected = !!row.selected;
+  const temp = /^t/.test(String(row.kind || ""));
   let width;
   let height;
-  if (hasArrow) {
+  if (temp && !hasArrow) {
+    const font = selected ? 48 : 36;
+    const padX = selected ? 16 : 14;
+    const padY = selected ? 10 : 8;
+    const textW = Math.ceil(label.length * font * 0.66);
+    width = Math.max(Math.ceil(font * 2.6), textW) + padX * 2;
+    height = Math.ceil(font * 1.22) + padY * 2;
+  } else if (hasArrow) {
     width = Math.max(172, label.length * (selected ? 22 : 18) + 70);
     height = selected ? 58 : 50;
   } else if (label && !label.includes(" ")) {
@@ -281,9 +289,10 @@ function placeLabels(map, rows, showLabels) {
     );
     let rect = labelSlots(item.pt, width, height).find(fits) || null;
     if (!rect) {
-      for (let radius = 24; radius <= 240 && !rect; radius += 14) {
-        for (let step = 0; step < 16; step += 1) {
-          const angle = (step / 16) * Math.PI * 2 - Math.PI / 2;
+      for (let radius = 22; radius <= 460 && !rect; radius += 16) {
+        const steps = radius < 90 ? 12 : 20;
+        for (let step = 0; step < steps; step += 1) {
+          const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
           const next = {
             x: item.pt.x + Math.cos(angle) * radius - width / 2,
             y: item.pt.y + Math.sin(angle) * radius - height / 2,
@@ -298,7 +307,8 @@ function placeLabels(map, rows, showLabels) {
       }
     }
     if (!rect) {
-      rect = { x: item.pt.x - width / 2, y: item.pt.y - height - 16, w: width, h: height };
+      placed.push({ ...item, rect: null });
+      continue;
     }
     occupied.push(rect);
     placed.push({ ...item, rect });

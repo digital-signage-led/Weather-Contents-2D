@@ -7,7 +7,7 @@ import { NATIONAL_CITIES, nationalCityPoint, nationalCityPoints } from "./data/n
 import { defaultPoint, getPoint, tableStations } from "./data/observation-points.js";
 import { getMunicipality, placePointForMunicipality } from "./data/places.js";
 import { getPrefecture, isJapan, regionOf } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261208i";
 import { fetchAmedasBundle, windDirectionInfo } from "./services/amedas.js";
 import { formatStamp, nextAmedasRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";

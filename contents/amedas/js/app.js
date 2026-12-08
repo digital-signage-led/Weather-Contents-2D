@@ -1,7 +1,7 @@
 import { getContent } from "./data/contents.js";
 import { getMunicipality, placePointForMunicipality } from "./data/places.js";
 import { getPrefecture } from "./data/prefectures.js";
-import { bindAutoFit, mountSignage, refreshDelayFor } from "./signage-view.js";
+import { bindAutoFit, mountSignage, refreshDelayFor } from "./signage-view.js?v=20261208i";
 import { hydratePublished, settingsForSignage } from "./store.js";
 
 window.addEventListener("error", () => {
