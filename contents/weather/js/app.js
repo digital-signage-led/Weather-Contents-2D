@@ -825,7 +825,7 @@ async function bootSignage() {
     }
     applyMapTransform(screen, layout);
     applyTitleScale(screen, loadTitleScale(initialVp.width, initialVp.height, regionMeta.id, contentMeta.id));
-    titleEl.textContent = `${regionMeta.name}?${contentMeta.name}`;
+    titleEl.textContent = `${regionMeta.name}｜${contentMeta.name}`;
     document.title = titleEl.textContent;
     const cities = citiesForMaster(regionMeta.id).slice().sort((a, b) => (
       regionMeta.id === "national"

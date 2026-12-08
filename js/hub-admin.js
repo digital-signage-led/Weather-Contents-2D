@@ -321,7 +321,7 @@ function previewSrc() {
     params.set("region", area.slug);
     params.set("content", content.id);
     if (state.orient === "portrait") params.set("orient", "portrait");
-    params.set("v", "pref581");
+    params.set("v", "pref582");
   } else if (category.id === "wbgt") {
     params.set("site_id", place?.id || "tokyo");
     params.set("mode", "wbgt");
