@@ -707,27 +707,56 @@ html.is-boot #boot-status { display: flex; }
   font-size: 24px;
 }
 
-.led-screen[data-content="amedas_temp"] .amedas-pin strong {
-  font-size: 36px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  width: 100%;
-  min-width: 0;
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-place,
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-box {
+  background: #fff;
+  color: #0a2f7a;
+  box-shadow: 0 2px 8px rgba(10, 47, 122, 0.18);
+  border-radius: 8px;
+  text-shadow: none;
+  line-height: 1.1;
   box-sizing: border-box;
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-place {
+  padding: 3px 8px;
+  font-size: 17px;
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-box {
+  padding: 4px 8px;
+  font-size: 20px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout.is-selected .amedas-place {
+  font-size: 18px;
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout.is-selected .amedas-box {
+  background: #0a2f7a;
+  color: #fff;
+  font-size: 26px;
+}
+.led-screen[data-content="amedas_temp"] .amedas-dot { display: none; }
+.led-screen[data-content="amedas_temp"] .amedas-lead {
+  display: block;
+  height: 2px;
+  background: #1a3a6b;
+}
+.amedas-pin.is-temp-callout .amedas-place,
+.amedas-pin.is-temp-callout .amedas-box {
+  position: absolute;
+  margin: 0;
   text-align: center;
 }
-.led-screen[data-content="amedas_temp"] .amedas-pin.is-selected strong {
-  font-size: 48px;
-  padding: 10px 16px;
-}
-.led-screen[data-content="amedas_temp"] .amedas-dot {
-  width: 16px;
-  height: 16px;
-}
-.led-screen[data-content="amedas_temp"] .amedas-pin.is-selected .amedas-dot {
-  width: 22px;
-  height: 22px;
-}
+.led-screen[data-content="amedas_temp"] .amedas-pin.t-sub strong { color: #6a1b9a; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t0 strong { color: #1565c0; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t5 strong { color: #0277bd; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t10 strong { color: #00838f; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t15 strong { color: #7a7f00; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t20 strong { color: #ef6c00; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t25 strong { color: #e65100; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t30 strong { color: #c62828; }
+.led-screen[data-content="amedas_temp"] .amedas-pin.t35 strong { color: #b71c1c; }
 .led-screen[data-content="amedas_wind"] .amedas-pin strong {
   font-size: 26px;
   padding: 6px 10px;
@@ -1119,15 +1148,16 @@ html.is-boot #boot-status { display: flex; }
   font-size: 16px;
 }
 
-.led-screen.is-portrait[data-content="amedas_temp"] .amedas-pin strong {
-  font-size: 20px;
-  padding: 4px 8px;
-  min-width: 2.2em;
-}
-
+.led-screen.is-portrait[data-content="amedas_temp"] .amedas-pin strong,
 .led-screen.is-portrait[data-content="amedas_temp"] .amedas-pin.is-selected strong {
-  font-size: 26px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  border-radius: 0;
+  background: none;
 }
+.led-screen.is-portrait[data-content="amedas_temp"] .amedas-pin strong { font-size: 17px; }
+.led-screen.is-portrait[data-content="amedas_temp"] .amedas-pin.is-selected strong { font-size: 22px; }
 
 .led-screen.is-portrait[data-content="amedas_wind"] .amedas-pin strong {
   font-size: 14px;
@@ -1141,7 +1171,7 @@ html.is-boot #boot-status { display: flex; }
 }
 
 .led-screen.is-portrait .amedas-pin em {
-  font-size: 12px;
+  font-size: 15px;
   padding: 1px 5px;
 }
 

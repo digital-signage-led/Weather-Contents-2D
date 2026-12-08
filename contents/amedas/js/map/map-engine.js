@@ -212,12 +212,15 @@ function estimateLabelSize(row, showLabels) {
   let width;
   let height;
   if (temp && !hasArrow) {
-    const font = selected ? 48 : 36;
-    const padX = selected ? 16 : 14;
-    const padY = selected ? 10 : 8;
-    const textW = Math.ceil(label.length * font * 0.66);
-    width = Math.max(Math.ceil(font * 2.6), textW) + padX * 2;
-    height = Math.ceil(font * 1.22) + padY * 2;
+    const numSize = selected ? 26 : 20;
+    const nameSize = selected ? 18 : 17;
+    const padX = 14;
+    const padY = 8;
+    const nameW = name ? Math.ceil(name.length * nameSize) + padX : 0;
+    const nameH = name ? nameSize + padY : 0;
+    width = Math.max(Math.ceil(label.length * numSize * 0.62) + padX, 36);
+    height = numSize + padY;
+    return { width, height, label, name, showName, hasArrow, nameW, nameH, split: !!(name && label) };
   } else if (hasArrow) {
     width = Math.max(172, label.length * (selected ? 22 : 18) + 70);
     height = selected ? 58 : 50;
@@ -258,9 +261,55 @@ function labelSlots(pt, width, height) {
   return slots;
 }
 
+function placeNameNear(pt, width, height, fits) {
+  for (let radius = 0; radius <= 96; radius += 16) {
+    const steps = radius === 0 ? 1 : 8;
+    for (let step = 0; step < steps; step += 1) {
+      const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
+      const cx = pt.x + Math.cos(angle) * radius;
+      const cy = pt.y + Math.sin(angle) * radius;
+      const next = {
+        x: cx - width / 2,
+        y: cy - height / 2,
+        w: width,
+        h: height
+      };
+      if (fits(next)) return next;
+    }
+  }
+  return {
+    x: pt.x - width / 2,
+    y: pt.y - height / 2,
+    w: width,
+    h: height
+  };
+}
+
+function placeValueNear(pt, width, height, fits) {
+  for (let radius = 34; radius <= 240; radius += 12) {
+    const steps = radius < 80 ? 12 : 18;
+    for (let step = 0; step < steps; step += 1) {
+      const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
+      const next = {
+        x: pt.x + Math.cos(angle) * radius - width / 2,
+        y: pt.y + Math.sin(angle) * radius - height / 2,
+        w: width,
+        h: height
+      };
+      if (fits(next)) return next;
+    }
+  }
+  return {
+    x: pt.x + 28,
+    y: pt.y - height / 2,
+    w: width,
+    h: height
+  };
+}
+
 function placeLabels(map, rows, showLabels) {
   const size = map.getSize();
-  const margin = 10;
+  const margin = 8;
   const items = [];
   for (const row of rows) {
     if (!row?.station) continue;
@@ -270,46 +319,37 @@ function placeLabels(map, rows, showLabels) {
   }
   const placed = [];
   const occupied = [];
+  const fits = (rect) => (
+    rect.x >= margin
+    && rect.y >= margin
+    && rect.x + rect.w <= size.x - margin
+    && rect.y + rect.h <= size.y - margin
+    && !occupied.some((other) => rectsOverlap(rect, other, 4))
+  );
   const ordered = items.slice().sort((a, b) => {
     if (!!a.row.selected !== !!b.row.selected) return a.row.selected ? -1 : 1;
     return a.pt.y - b.pt.y;
   });
+  const callouts = [];
   for (const item of ordered) {
-    if (!item.box) {
-      placed.push({ ...item, rect: null });
+    if (!item.box?.split) continue;
+    const nameRect = placeNameNear(item.pt, item.box.nameW, item.box.nameH, fits);
+    occupied.push(nameRect);
+    callouts.push({ ...item, nameRect });
+  }
+  for (const item of callouts) {
+    const rect = placeValueNear(item.pt, item.box.width, item.box.height, fits);
+    occupied.push(rect);
+    placed.push({ ...item, rect });
+  }
+  for (const item of ordered) {
+    if (!item.box || item.box.split) {
+      if (!item.box) placed.push({ ...item, rect: null });
       continue;
     }
     const { width, height } = item.box;
-    const fits = (rect) => (
-      rect.x >= margin
-      && rect.y >= margin
-      && rect.x + rect.w <= size.x - margin
-      && rect.y + rect.h <= size.y - margin
-      && !occupied.some((other) => rectsOverlap(rect, other))
-    );
     let rect = labelSlots(item.pt, width, height).find(fits) || null;
-    if (!rect) {
-      for (let radius = 22; radius <= 460 && !rect; radius += 16) {
-        const steps = radius < 90 ? 12 : 20;
-        for (let step = 0; step < steps; step += 1) {
-          const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
-          const next = {
-            x: item.pt.x + Math.cos(angle) * radius - width / 2,
-            y: item.pt.y + Math.sin(angle) * radius - height / 2,
-            w: width,
-            h: height
-          };
-          if (fits(next)) {
-            rect = next;
-            break;
-          }
-        }
-      }
-    }
-    if (!rect) {
-      placed.push({ ...item, rect: null });
-      continue;
-    }
+    if (!rect) rect = placeValueNear(item.pt, width, height, fits);
     occupied.push(rect);
     placed.push({ ...item, rect });
   }
@@ -429,7 +469,29 @@ export async function createMap(container, { prefecture, point, interactive = fa
         const showName = !!box?.showName;
         const arrow = box?.hasArrow ? pinArrowSvg(row.arrowDeg) : "";
         let labelHtml = "";
-        if (rect && box) {
+        if (box?.split && item.nameRect && rect) {
+          const from = {
+            x: item.nameRect.x + item.nameRect.w / 2,
+            y: item.nameRect.y + item.nameRect.h / 2
+          };
+          const to = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const span = Math.hypot(dx, dy) || 1;
+          const ux = dx / span;
+          const uy = dy / span;
+          const namePad = Math.hypot(item.nameRect.w, item.nameRect.h) / 2;
+          const valuePad = Math.hypot(rect.w, rect.h) / 2;
+          const startX = from.x + ux * Math.min(namePad, span * 0.35);
+          const startY = from.y + uy * Math.min(namePad * 0.65, span * 0.25);
+          const lead = Math.max(8, span - Math.min(namePad, span * 0.35) - valuePad);
+          const deg = Math.atan2(dy, dx) * (180 / Math.PI);
+          labelHtml = `
+            <em class="amedas-place" style="left:${item.nameRect.x - pt.x}px;top:${item.nameRect.y - pt.y}px;width:${item.nameRect.w}px">${name}</em>
+            <span class="amedas-lead" style="left:${startX - pt.x}px;top:${startY - pt.y - 1}px;width:${lead}px;transform:rotate(${deg}deg)"></span>
+            <strong class="amedas-box" style="left:${rect.x - pt.x}px;top:${rect.y - pt.y}px;width:${rect.w}px"><span>${label}</span></strong>
+          `;
+        } else if (rect && box) {
           const leadX = rect.x + rect.w / 2 - pt.x;
           const leadY = rect.y + rect.h / 2 - pt.y;
           const leadLen = Math.hypot(leadX, leadY);
@@ -443,8 +505,8 @@ export async function createMap(container, { prefecture, point, interactive = fa
           `;
         }
         const html = `
-          <div class="amedas-pin ${selected ? "is-selected" : ""} ${row.kind || ""}">
-            <i class="amedas-dot"></i>
+          <div class="amedas-pin ${selected ? "is-selected" : ""} ${box?.split ? "is-temp-callout" : ""} ${row.kind || ""}">
+            ${box?.split ? "" : `<i class="amedas-dot"></i>`}
             ${labelHtml}
           </div>
         `;

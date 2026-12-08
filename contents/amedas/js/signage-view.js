@@ -1,5 +1,5 @@
 import { renderPrecipitation } from "./contents/precipitation.js";
-import { mapMarkerRows } from "./contents/shared-ui.js";
+import { mapMarkerRows } from "./contents/shared-ui.js?v=20261208p";
 import { renderTemperature } from "./contents/temperature.js";
 import { arrowSvg, renderWind } from "./contents/wind.js";
 import { getContent } from "./data/contents.js";
@@ -7,7 +7,7 @@ import { NATIONAL_CITIES, nationalCityPoint, nationalCityPoints } from "./data/n
 import { defaultPoint, getPoint, tableStations } from "./data/observation-points.js";
 import { getMunicipality, placePointForMunicipality } from "./data/places.js";
 import { getPrefecture, isJapan, regionOf } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261208i";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261208p";
 import { fetchAmedasBundle, windDirectionInfo } from "./services/amedas.js";
 import { formatStamp, nextAmedasRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
