@@ -986,7 +986,7 @@ html.is-edit .precip-tod-legend.is-dragging {
   align-content: stretch;
   display: grid;
   grid-template-columns: var(--city-col-width, 14%) repeat(7, minmax(0, 1fr));
-  grid-template-rows: var(--day-head-height, 1.6em) repeat(var(--forecast-rows, 5), minmax(0, 1fr));
+  grid-template-rows: minmax(var(--day-head-height, max-content), max-content) repeat(var(--forecast-rows, 5), minmax(0, 1fr));
   row-gap: var(--forecast-gap, 3px);
   column-gap: var(--forecast-col-gap, var(--forecast-gap, 3px));
   padding: var(--forecast-gap, 3px);
@@ -1036,11 +1036,13 @@ html.is-edit .precip-tod-legend.is-dragging {
 .led-screen[data-shape="portrait"] .forecast-day-h {
   flex-direction: column;
   align-items: center;
-  gap: 0.1em;
-  padding: 0.08em 0.04em;
+  justify-content: center;
+  gap: 0.06em;
+  padding: 0.14em 0.04em 0.18em;
   letter-spacing: -0.04em;
   white-space: normal;
-  overflow: hidden;
+  overflow: visible;
+  line-height: 1.2;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -1057,8 +1059,8 @@ html.is-edit .precip-tod-legend.is-dragging {
   display: block;
   flex: 0 0 auto;
   max-width: 100%;
-  overflow: hidden;
-  line-height: 1;
+  overflow: visible;
+  line-height: 1.2;
 }
 
 .led-screen[data-shape="portrait"] .forecast-day-w {

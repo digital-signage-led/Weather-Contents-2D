@@ -243,12 +243,14 @@ export function tableLayoutTokens(vp, rows = 5, nameChars = 3) {
   const bottomChrome = 48;
   const availW = Math.max(80, vp.width - pad * 2);
   const availH = Math.max(80, vp.height - topChrome - bottomChrome);
-  const dayHeadH = clamp(Math.round(availH * 0.095), 64, Math.round(s * 0.12));
   const cityCol = clamp(Math.round(availW * 0.22), Math.round(s * 0.18), Math.round(availW * 0.28));
   const gridPad = gap;
   const innerW = availW - gridPad * 2;
   const innerH = availH - gridPad * 2;
   const cellW = (innerW - cityCol - colGap * 7) / 7;
+  /* 日付と曜日の2行。行高は文字サイズから決め、下端を切らない */
+  const dayFont = Math.round(clamp(Math.min(cellW * 0.4, availH * 0.04), 16, 32));
+  const dayHeadH = Math.round(clamp(Math.ceil(dayFont * 2.75), 72, Math.round(availH * 0.2)));
   const cellH = (innerH - dayHeadH - gap * rowCount) / rowCount;
   const cellMin = Math.max(8, Math.min(cellW, cellH));
   const radius = clamp(Math.round(cellMin * 0.12), 4, 14);
@@ -286,7 +288,7 @@ export function tableLayoutTokens(vp, rows = 5, nameChars = 3) {
     "--cell-width": `${Math.round(cellW)}px`,
     "--cell-height": `${Math.round(cellH)}px`,
     "--cell-min": `${Math.round(cellMin)}px`,
-    "--font-week-day": `${Math.round(clamp(Math.min(dayHeadH * 0.44, cellW * 0.52), 18, 40))}px`,
+    "--font-week-day": `${dayFont}px`,
     "--font-week-city": `${cityFont}px`,
     "--week-city-pad-x": `${cityPadX}px`,
     "--font-week-label": `${Math.round(clamp(Math.min(cellH * 0.17, cellW * 0.125), 12, labelMax))}px`,
