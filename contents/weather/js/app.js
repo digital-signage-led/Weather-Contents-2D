@@ -793,8 +793,9 @@ async function bootSignage() {
   document.documentElement.dataset.orient = wantsPortrait() || initialVp.height > initialVp.width
     ? "portrait"
     : "landscape";
-  const layout = loadLayout(state.regionId, state.contentId, initialVp.width, initialVp.height);
   const bootContentMeta = CONTENT_MASTER[canonicalContent(state.contentId)] || CONTENT_MASTER.today_weather;
+  if (bootContentMeta.kind !== "table") await initLayoutDefaults();
+  const layout = loadLayout(state.regionId, state.contentId, initialVp.width, initialVp.height);
   /* ?????????????????????????????? */
   if (bootContentMeta.kind === "table") {
     try {
@@ -886,7 +887,7 @@ async function bootSignage() {
     }).catch(() => {});
   }
 
-  const layoutReady = isTableBoot ? Promise.resolve() : initLayoutDefaults();
+  const layoutReady = Promise.resolve();
 
   let iconPhaseTimer = 0;
   let tablePageTimer = 0;
