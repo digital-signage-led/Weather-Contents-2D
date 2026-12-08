@@ -432,11 +432,11 @@ html.is-edit .led-footer {
 }
 
 .led-title-mark {
+  display: none !important;
   flex: 0 0 auto;
   width: calc(var(--header-title-height, 52px) * 0.52);
   height: calc(var(--header-title-height, 52px) * 0.52);
   color: var(--text-title);
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
