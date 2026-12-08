@@ -1541,6 +1541,8 @@ html.is-edit .precip-tod-legend.is-dragging {
   display: none;
 }
 
+.led-screen .led-title-mark { display: none; }
+
 .led-screen[data-content="today_precip"] .led-title-mark,
 .led-screen[data-content="tomorrow_precip"] .led-title-mark,
 .led-screen[data-content="weekly_precip"] .led-title-mark {
