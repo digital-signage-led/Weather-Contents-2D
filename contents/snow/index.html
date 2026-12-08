@@ -211,12 +211,18 @@
         doubleClickZoom: false,
         boxZoom: false,
         keyboard: false,
-        minZoom: 5,
+        minZoom: 3,
         maxZoom: 10,
         zoomSnap: 0.25,
+        zoomDelta: 0.25,
         fadeAnimation: false,
         zoomAnimation: false
       });
+      map._limitZoom = function (zoom) {
+        var snap = this.options.zoomSnap || 0;
+        var next = snap ? Math.round(Number(zoom) / snap) * snap : Number(zoom);
+        return Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), next));
+      };
       map.getContainer().style.background = "#6e9bb8";
       map.createPane("prefFillPane");
       map.getPane("prefFillPane").style.zIndex = 350;
@@ -233,9 +239,19 @@
         maxZoom: 10,
         maxNativeZoom: 6,
         minNativeZoom: 6,
-        minZoom: 5,
+        minZoom: 3,
         errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
       });
+      /* any3d を切っていると、ズーム6のタイルが地図より広いときに縮小されず日本から外れる。 */
+      snowLayer._setZoomTransform = function (level, center, zoom) {
+        var scale = this._map.getZoomScale(zoom, level.zoom);
+        var origin = level.origin.multiplyBy(scale).subtract(this._map._getNewPixelOrigin(center, zoom)).round();
+        var el = level.el;
+        el.style.left = "0px";
+        el.style.top = "0px";
+        el.style.transformOrigin = "0 0";
+        el.style.transform = "translate(" + origin.x + "px," + origin.y + "px) scale(" + scale + ")";
+      };
       snowLayer.addTo(map);
 
       function featureId(feature) {
@@ -274,8 +290,27 @@
         if (geom.type === "MultiPolygon") return geom.coordinates || [];
         return [];
       }
-      function mountCrisp(geo) {
+      function fitInside(bounds, padY, padX, maxZoom) {
+        var size = map.getSize();
+        if (!size || size.x < 20 || size.y < 20) {
+          map.fitBounds(bounds, { padding: [padY, padX], maxZoom: maxZoom, animate: false });
+          return;
+        }
+        var nw = map.project(bounds.getNorthWest(), 0);
+        var se = map.project(bounds.getSouthEast(), 0);
+        var scale = Math.min(
+          Math.max(1, size.x - padX * 2) / Math.abs(se.x - nw.x),
+          Math.max(1, size.y - padY * 2) / Math.abs(se.y - nw.y)
+        );
+        var snap = map.options.zoomSnap || 0.25;
+        var raw = map.getScaleZoom(scale, 0);
+        var zoom = Math.max(map.getMinZoom(), Math.min(maxZoom, Math.round(raw / snap) * snap));
+        map.setView(bounds.getCenter(), zoom, { animate: false });
+      }
+
+      function mountCrisp(geo, neighborGeo) {
         var features = geo.features || [];
+        var neighbors = (neighborGeo && neighborGeo.features) || [];
         var style = { id: "", national: true };
         var raf = 0;
         function makeCanvas(paneName) {
@@ -288,6 +323,51 @@
         }
         var fillCanvas = makeCanvas("prefFillPane");
         var strokeCanvas = makeCanvas("prefStrokePane");
+        function neighborClipEdge(pt) {
+          var x = pt[0];
+          var y = pt[1];
+          if (Math.abs(x - 100) < 0.08 || Math.abs(x - 170) < 0.08) return "x" + Math.round(x);
+          if (Math.abs(y - 10) < 0.08 || Math.abs(y - 65) < 0.08) return "y" + Math.round(y);
+          return "";
+        }
+        function addNeighborCoasts(ctx, group, zoom, origin, pane) {
+          ctx.beginPath();
+          group.forEach(function (feature) {
+            geometryPolys(feature).forEach(function (poly) {
+              (poly || []).forEach(function (ring) {
+                if (!ring || ring.length < 2) return;
+                var started = false;
+                var prevPx = null;
+                for (var i = 0; i < ring.length - 1; i += 1) {
+                  var a = ring[i];
+                  var b = ring[i + 1];
+                  var edgeA = neighborClipEdge(a);
+                  if (edgeA && edgeA === neighborClipEdge(b)) {
+                    started = false;
+                    prevPx = null;
+                    continue;
+                  }
+                  var project = function (pt) {
+                    var p = map.project([pt[1], pt[0]], zoom);
+                    return [p.x - origin.x + pane.x, p.y - origin.y + pane.y];
+                  };
+                  var pa = project(a);
+                  var pb = project(b);
+                  if (!started) {
+                    ctx.moveTo(pa[0], pa[1]);
+                    started = true;
+                  } else if (!prevPx || Math.hypot(pa[0] - prevPx[0], pa[1] - prevPx[1]) >= 0.6) {
+                    ctx.lineTo(pa[0], pa[1]);
+                  }
+                  if (!prevPx || Math.hypot(pb[0] - prevPx[0], pb[1] - prevPx[1]) >= 0.6) {
+                    ctx.lineTo(pb[0], pb[1]);
+                    prevPx = pb;
+                  }
+                }
+              });
+            });
+          });
+        }
         function addRings(ctx, group, zoom, origin, pane) {
           ctx.beginPath();
           group.forEach(function (feature) {
@@ -343,6 +423,17 @@
           var focus = style.national ? features : features.filter(function (feature) { return featureId(feature) === style.id; });
           var fillCtx = prepare(fillCanvas, size, pane, dpr);
           var strokeCtx = prepare(strokeCanvas, size, pane, dpr);
+          if (neighbors.length) {
+            addRings(fillCtx, neighbors, zoom, origin, pane);
+            fillCtx.fillStyle = "rgba(186,192,198,0.92)";
+            fillCtx.fill();
+            addNeighborCoasts(strokeCtx, neighbors, zoom, origin, pane);
+            strokeCtx.strokeStyle = "#7a8088";
+            strokeCtx.lineWidth = 1.05;
+            strokeCtx.lineJoin = "round";
+            strokeCtx.lineCap = "round";
+            strokeCtx.stroke();
+          }
           function paintGroup(group, focused) {
             if (!group.length) return;
             addRings(fillCtx, group, zoom, origin, pane);
@@ -386,6 +477,7 @@
         if (knob) knob.style.left = (ratio * 100) + "%";
       }
 
+      var neighborGeo = null;
       function paintPlace(pref, geo) {
         document.title = pref.name + "｜雪雲レーダー";
         var place = document.querySelector("[data-place]");
@@ -394,27 +486,34 @@
         if (place) place.textContent = pref.name;
         if (point) point.textContent = pref.name;
         if (area) area.textContent = pref.name;
-        if (geo && !crispPrefs) crispPrefs = mountCrisp(geo);
+        if (geo && !crispPrefs) crispPrefs = mountCrisp(geo, neighborGeo);
         var bounds = null;
-        if (pref.national && pref.bounds) {
-          bounds = L.latLngBounds([pref.bounds.south, pref.bounds.west], [pref.bounds.north, pref.bounds.east]);
+        if (pref.national) {
+          bounds = L.latLngBounds([25.3, 127.2], [47.5, 147.2]);
         } else if (geo) {
           geo.features.forEach(function (feature) {
-            if (featureId(feature) !== id) return;
+            if (featureId(feature) !== String(pref.id || "").padStart(2, "0")) return;
             var box = largestRingBounds(feature);
             if (box) bounds = bounds ? bounds.extend(box) : box;
           });
+          if (!bounds && pref.bounds) {
+            bounds = L.latLngBounds([pref.bounds.south, pref.bounds.west], [pref.bounds.north, pref.bounds.east]);
+          }
         }
         if (bounds && bounds.isValid()) {
-          map.fitBounds(bounds, {
-            padding: pref.national ? [10, 10] : [6, 6],
-            maxZoom: pref.national ? 6 : Math.min(10, Math.round(9.5 + (Number(pref.zoomBoost) || 0))),
-            animate: false
-          });
+          if (pref.national) fitInside(bounds, 8, 8, 6);
+          else {
+            map.fitBounds(bounds, {
+              padding: [6, 6],
+              maxZoom: Math.min(10, Math.round(9.5 + (Number(pref.zoomBoost) || 0))),
+              animate: false
+            });
+          }
         } else {
           map.setView([pref.centerLatitude, pref.centerLongitude], pref.national ? 5 : (pref.defaultZoom || 8), { animate: false });
         }
         if (crispPrefs) crispPrefs.paint(pref);
+        if (snowLayer._setZoomTransforms) snowLayer._setZoomTransforms(map.getCenter(), map.getZoom());
       }
 
       Promise.all([
@@ -426,11 +525,16 @@
           if (!res.ok) throw new Error("geo");
           return res.json();
         }),
+        fetch("../rain/data/neighbors-signage.geojson").then(function (res) {
+          if (!res.ok) throw new Error("neighbors");
+          return res.json();
+        }).catch(function () { return null; }),
         import("../rain/js/data/prefectures.js")
       ]).then(function (result) {
         var times = result[0];
         var geo = result[1];
-        var pref = result[2].getPrefecture(q.get("prefecture") || q.get("pref") || "japan");
+        neighborGeo = result[2];
+        var pref = result[3].getPrefecture(q.get("prefecture") || q.get("pref") || "japan");
         paintPlace(pref, geo);
         var frames = times.filter(function (item) {
           return item && item.validtime > item.basetime && (item.elements || []).indexOf("snowf03h") >= 0;
@@ -447,6 +551,8 @@
         var index = 0;
         showFrame(frames[0], 0, frames.length);
         map.invalidateSize();
+        paintPlace(pref, geo);
+        requestAnimationFrame(function () { paintPlace(pref, geo); });
         window.setInterval(function () {
           index = (index + 1) % frames.length;
           showFrame(frames[index], index, frames.length);
