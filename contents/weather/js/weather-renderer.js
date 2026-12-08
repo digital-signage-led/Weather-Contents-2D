@@ -151,20 +151,26 @@ export function renderPin(position, radius = 0.28) {
   return `<circle class="map-pin" cx="${position.stagePinX.toFixed(2)}" cy="${position.stagePinY.toFixed(2)}" r="${r.toFixed(3)}"/>`;
 }
 
-/** 赤い点の画面上サイズ。地図の短辺に比例させ、小さい解像度で相対的に巨大化しない。 */
+/** 赤い点の画面上サイズ。地図の拡大率ではなく、画面の短辺に揃える。 */
 export function pinRadiusForViewBox(svg, { national = false } = {}) {
   const vb = svg?.viewBox?.baseVal;
   if (!vb || !(vb.width > 0) || !(vb.height > 0)) return national ? 0.14 : 0.22;
-  const shortUser = Math.min(vb.width, vb.height);
   const rect = typeof svg.getBoundingClientRect === "function" ? svg.getBoundingClientRect() : null;
   if (rect && rect.width > 8 && rect.height > 8) {
-    const shortPx = Math.min(rect.width, rect.height);
-    // 直径（px）。短辺の一定割合。上限・下限で極端な解像度を抑える
-    const targetPx = national
-      ? Math.min(11, Math.max(6, shortPx * 0.02))
-      : Math.min(14, Math.max(7, shortPx * 0.028));
-    return Math.max(national ? 0.05 : 0.06, ((targetPx / shortPx) * shortUser) / 2);
+    const scale = Math.min(rect.width / vb.width, rect.height / vb.height);
+    if (scale > 0) {
+      const stage = typeof svg.closest === "function" ? svg.closest(".map-stage") : null;
+      const stageRect = stage?.getBoundingClientRect?.();
+      const basis = stageRect && stageRect.width > 8 && stageRect.height > 8
+        ? Math.min(stageRect.width, stageRect.height)
+        : Math.min(rect.width, rect.height);
+      const targetPx = national
+        ? Math.min(11, Math.max(6, basis * 0.02))
+        : Math.min(14, Math.max(7, basis * 0.028));
+      return Math.max(0.02, (targetPx / scale) / 2);
+    }
   }
+  const shortUser = Math.min(vb.width, vb.height);
   return Math.max(national ? 0.1 : 0.14, shortUser * (national ? 0.0035 : 0.005));
 }
 
