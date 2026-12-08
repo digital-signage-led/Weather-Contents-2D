@@ -1689,12 +1689,12 @@ function cityNameChars(cities) {
   return max;
 }
 
-/** 週間表の1ページ都市数。縦の近畿・関東は全都市一括。全国は近畿に合わせて6行。横（元URL）は従来どおり分割。 */
+/** 週間表の1ページ都市数。縦の近畿・関東・九州は全都市一括。全国は近畿に合わせて6行。横（元URL）は従来どおり分割。 */
 function tablePageSize(regionId) {
   const id = String(regionId || "").toLowerCase();
   if (wantsPortrait() && id === "national") return 6;
   if (wantsPortrait() && id === "kinki") return 6;
-  if (wantsPortrait() && id === "kanto") return 7;
+  if (wantsPortrait() && (id === "kanto" || id === "kyushu")) return 7;
   if (id === "national" || id === "hokkaido" || id === "chubu" || id === "kinki" || id === "kanto" || id === "kyushu") return 4;
   return 5;
 }
