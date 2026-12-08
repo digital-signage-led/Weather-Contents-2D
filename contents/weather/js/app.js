@@ -1728,7 +1728,7 @@ function weekTablePages(cities, regionId) {
 
 function tablePageInterval() {
   if (wantsPortrait()) return 5 * 1000;
-  return TABLE_PAGE_MS;
+  return 30 * 1000;
 }
 
 /** ????????????? */

@@ -10,6 +10,7 @@ import {
 } from "./catalog.js?v=20261202k";
 import { AMEDAS_PLACES } from "./amedas-places.js";
 import { JMA_MUNICIPALITIES } from "./jma-municipalities.js";
+import { pointsForPrefecture } from "../contents/rain/js/data/observation-points.js";
 
 const $ = (id) => document.getElementById(id);
 const GOJUON_ORDER = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "他"];
@@ -110,19 +111,38 @@ function japanRepresentativePlaces() {
   });
 }
 
+function showsMunicipalities(category = currentCategory(), area = currentArea()) {
+  if (!area || area.national || area.slug === "japan" || area.slug === "national") return false;
+  return category.id === "amedas"
+    || category.id === "rain"
+    || category.id === "snow"
+    || category.id === "disaster"
+    || category.id === "kikikuru";
+}
+
+function municipalityPlaces(slug) {
+  return municipalitiesForPref(slug).map((item) => ({
+    id: item.id,
+    label: item.name,
+    name: item.name,
+    cityId: item.id,
+    pointId: item.stationId
+  }));
+}
+
+function observationPointForMunicipality(prefSlug, place) {
+  if (!place?.name) return null;
+  const points = pointsForPrefecture(prefSlug);
+  const base = place.name.replace(/[市区町村].*$/, "");
+  if (!base) return null;
+  return points.find((item) => item.name === base || place.name.startsWith(item.name)) || null;
+}
+
 function placesForCurrent() {
   const category = currentCategory();
   const area = currentArea();
-  if (category.id === "amedas") {
-    if (area.slug === "japan") return japanRepresentativePlaces();
-    return municipalitiesForPref(area.slug).map((item) => ({
-      id: item.id,
-      label: item.name,
-      name: item.name,
-      cityId: item.id,
-      pointId: item.stationId
-    }));
-  }
+  if (category.id === "amedas" && area.slug === "japan") return japanRepresentativePlaces();
+  if (showsMunicipalities(category, area)) return municipalityPlaces(area.slug);
   if (category.id === "wbgt") {
     const siteId = WBGT_SITE_BY_PREF[area.slug] || "tokyo";
     return [{
@@ -152,8 +172,8 @@ function ensureArea() {
 
 function preferredPlaceId() {
   const area = currentArea();
-  if (currentCategory().id !== "amedas" || area.national || area.slug === "japan") return "";
-  return representativeMunicipality(area.slug)?.id || "";
+  if (!showsMunicipalities()) return "";
+  return representativeMunicipality(area.slug)?.id || defaultMunicipality(area.slug)?.id || "";
 }
 
 function ensurePlace() {
@@ -233,7 +253,7 @@ function renderPlaceBoard() {
   const selected = currentPlace();
   const placeLabel = $("place-label");
 
-  if (category.id === "amedas" && area.slug !== "japan") {
+  if (showsMunicipalities(category, area)) {
     if (placeLabel) placeLabel.textContent = "地名（市町村）";
     const groups = municipalitiesByGojuon(area.slug);
     if (!groups.length) {
@@ -321,7 +341,7 @@ function previewSrc() {
     params.set("region", area.slug);
     params.set("content", content.id);
     if (state.orient === "portrait") params.set("orient", "portrait");
-    params.set("v", "pref589");
+    params.set("v", "pref590");
   } else if (category.id === "wbgt") {
     params.set("site_id", place?.id || "tokyo");
     params.set("mode", "wbgt");
@@ -340,13 +360,20 @@ function previewSrc() {
   } else if (category.id === "rain") {
     params.set("prefecture", area.slug);
     params.set("content", "rain");
-    if (place?.id && place.id !== area.slug) params.set("point", place.id);
+    const point = observationPointForMunicipality(area.slug, place);
+    if (point) params.set("point", point.id);
+    if (place?.cityId) params.set("city", place.cityId);
     params.set("res", normalizeResolution(state.resolution));
   } else if (category.id === "kikikuru") {
     params.set("pref", area.slug);
+    if (place?.cityId) params.set("city", place.cityId);
   } else if (category.id === "disaster") {
     params.set("prefecture", area.national ? "national" : area.slug);
     params.set("content", content.id);
+    if (place?.cityId && place.name && place.name !== area.name) {
+      params.set("city", place.cityId);
+      params.set("place", place.name);
+    }
   } else if (category.id === "snow") {
     params.set("prefecture", area.slug);
     params.set("content", "snow");
