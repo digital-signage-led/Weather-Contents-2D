@@ -9,12 +9,12 @@ import { popTone } from "./forecast.js?v=pref387";
 import { isNightHours, jmaLabel } from "./jma-icons.js?v=pref387";
 import { isJapaneseHoliday } from "./jp-holidays.js?v=pref470";
 
-/** 1ページの上限行。近畿一括（7都市）まで対応。ページ都市数がこれ未満ならその数で描く */
-const TABLE_ROW_MAX = 7;
+/** 1ページの上限行。中部の縦一括（12都市）まで。ページ都市数がこれ未満ならその数で描く */
+const TABLE_ROW_MAX = 12;
 
 export function weeklyTableRows(cities) {
   const n = Array.isArray(cities) ? cities.length : 0;
-  if (n <= 0) return TABLE_ROW_MAX;
+  if (n <= 0) return 7;
   if (n === 1) return 2;
   return Math.min(TABLE_ROW_MAX, n);
 }
@@ -35,7 +35,7 @@ export function renderWeeklyTableSkeleton(cities, contentId) {
     }
   }
   return `
-    <div class="forecast-table" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
+    <div class="forecast-table${slots >= 10 ? " is-packed" : ""}" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
       <div class="forecast-grid">
         ${head.join("")}
         ${body.join("")}
@@ -74,7 +74,7 @@ export function renderWeeklyTableSync(cities, contentId) {
     )));
   }
   return `
-    <div class="forecast-table" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
+    <div class="forecast-table${slots >= 10 ? " is-packed" : ""}" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
       <div class="forecast-grid">
         ${head.join("")}
         ${body.join("")}
@@ -115,7 +115,7 @@ export async function renderWeeklyTable(cities, contentId) {
   }
 
   return `
-    <div class="forecast-table" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
+    <div class="forecast-table${slots >= 10 ? " is-packed" : ""}" data-content="${contentId}" data-rows="${slots}" style="--forecast-rows:${slots}">
       <div class="forecast-grid">
         ${head.join("")}
         ${body.join("")}

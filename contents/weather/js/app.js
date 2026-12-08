@@ -21,7 +21,7 @@ import { formatStamp, renderCityCard, renderCityCardSkeleton, renderPin, pinRadi
 import { CONTENT_MASTER, REGION_MASTER, citiesForMaster } from "./area-master.js?v=pref560";
 import { applyCardScale, applyLockedCards, applyMapTransform, applyPrecipLegend, applyTitleScale, bindCardEditor, bindMapControls, bindMapEditor, bindOkinawaEditor, bindPrecipLegendEditor, CARD_POS_MAX, CARD_POS_MIN, CARD_SCALE_MAX, CARD_SCALE_MIN, TITLE_SCALE_MAX, TITLE_SCALE_MIN, centerCityCards, hasLocalLayouts, initLayoutDefaults, listCardPositions, loadCardScale, loadLayout, loadTitleScale, moveLockedCard, resetCardScale, resetLayout, resetTitleScale, saveCardScale, saveLayout, saveTitleScale, snapshotAllLayoutDefaults, snapshotLayoutDefaults } from "./studio-layout.js?v=pref525";
 import { expandForecast, formatNoteHtml, noteFor } from "./forecast.js?v=pref533";
-import { hydrateWeeklyWeatherIcons, renderWeeklyTable, renderWeeklyTableSkeleton, renderWeeklyTableSync, weeklyTableRows } from "./table-renderer.js?v=pref560";
+import { hydrateWeeklyWeatherIcons, renderWeeklyTable, renderWeeklyTableSkeleton, renderWeeklyTableSync, weeklyTableRows } from "./table-renderer.js?v=pref586";
 import {
   DEFAULT_STUDIO_VIEWPORT,
   FIXED_DESIGN,
@@ -38,7 +38,7 @@ import {
   partitionTablePages,
   readViewport,
   showAuxiliary
-} from "./viewport.js?v=pref584";
+} from "./viewport.js?v=pref586";
 import { msUntilIconPhaseChange } from "./jma-icons.js?v=pref387";
 import { fetchJmaWeather } from "./jma-live.js?v=pref533";
 import { buildWeekPoints, fetchWeekAlert, renderWeekPointsHtml } from "./week-points.js?v=pref387";
@@ -833,7 +833,7 @@ async function bootSignage() {
         : ((a.priority - b.priority) || String(a.cityId).localeCompare(String(b.cityId)))
     ));
     if (contentMeta.kind === "table") {
-      const page = partitionTablePages(cities, tablePageSize(regionMeta.id))[0] || [];
+      const page = weekTablePages(cities, regionMeta.id)[0] || [];
       applyTableLayout(screen, initialVp, weeklyTableRows(page), cityNameChars(page));
       const lkgDoc = liveWeatherCache.doc;
       if (isWeatherDoc(lkgDoc) && page.length) {
@@ -1100,7 +1100,7 @@ async function bootSignage() {
             ? ((Number(b.latitude) || 0) - (Number(a.latitude) || 0) || String(a.cityId).localeCompare(String(b.cityId)))
             : ((a.priority - b.priority) || String(a.cityId).localeCompare(String(b.cityId)))
         ));
-        const tablePages = partitionTablePages(candidates, tablePageSize(region.id));
+        const tablePages = weekTablePages(candidates, region.id);
         const pageKey = `${region.id}:${content.id}:p${tablePages.map((p) => p.length).join("-")}`;
         if (pageKey !== tablePageKey) {
           tablePageKey = pageKey;
@@ -1120,7 +1120,7 @@ async function bootSignage() {
           tablePageTimer = window.setTimeout(() => {
             tablePageIndex = (tablePageIndex + 1) % pageCount;
             render();
-          }, TABLE_PAGE_MS);
+          }, tablePageInterval(region.id));
         }
         const title = `${region.name}｜${content.name || content.title || ""}`;
         titleEl.textContent = title;
@@ -1419,7 +1419,7 @@ async function bootSignage() {
     const region = getRegion(state.regionId);
     const candidates = aggregateRegion(pack.locations.cities, pack.weather, region);
     const tablePages = content.kind === "table"
-      ? partitionTablePages(candidates, tablePageSize(region.id))
+      ? weekTablePages(candidates, region.id)
       : [candidates.slice(0, cityLimit(measure(), region.id, content, candidates.length))];
     const page = tablePages[Math.min(pageIndex, Math.max(0, tablePages.length - 1))] || [];
     return page.map((city) => attachForecast(
@@ -1513,7 +1513,7 @@ async function bootSignage() {
           const next = (cur + 1 + pages.length) % pages.length;
           pages.forEach((page, idx) => { page.hidden = idx !== next; });
           showPlayerContent(content.id);
-        }, TABLE_PAGE_MS);
+        }, tablePageInterval(state.regionId));
       }
     }
     layoutNoteTicker();
@@ -1575,7 +1575,7 @@ async function bootSignage() {
         }
         wrap.replaceChildren();
         const candidates = aggregateRegion(pack.locations.cities, pack.weather, region);
-        const pages = partitionTablePages(candidates, tablePageSize(region.id));
+        const pages = weekTablePages(candidates, region.id);
         for (let i = 0; i < pages.length; i += 1) {
           const selected = pages[i].map((city) => attachForecast(
             city,
@@ -1689,14 +1689,46 @@ function cityNameChars(cities) {
   return max;
 }
 
-/** 週間表の1ページ都市数。縦の近畿・関東・九州は全都市一括。全国は近畿に合わせて6行。横（元URL）は従来どおり分割。 */
+/** 縦の週間天気・週間降水。ページごとの行数。東北は9都市なので後半は5行。 */
+const PORTRAIT_WEEK_PAGES = {
+  national: [5, 6],
+  hokkaido: [6, 5],
+  tohoku: [4, 5],
+  kanto: [7],
+  chubu: [6, 6],
+  kinki: [6],
+  chugoku: [5],
+  shikoku: [4],
+  kyushu: [7],
+  okinawa: [4]
+};
+
+/** 横画面の1ページ都市数。 */
 function tablePageSize(regionId) {
   const id = String(regionId || "").toLowerCase();
-  if (wantsPortrait() && id === "national") return 6;
-  if (wantsPortrait() && id === "kinki") return 6;
-  if (wantsPortrait() && (id === "kanto" || id === "kyushu")) return 7;
   if (id === "national" || id === "hokkaido" || id === "chubu" || id === "kinki" || id === "kanto" || id === "kyushu") return 4;
   return 5;
+}
+
+function weekTablePages(cities, regionId) {
+  const list = Array.isArray(cities) ? cities : [];
+  const id = String(regionId || "").toLowerCase();
+  if (!wantsPortrait()) return partitionTablePages(list, tablePageSize(id));
+  const sizes = PORTRAIT_WEEK_PAGES[id] || [list.length || tablePageSize(id)];
+  const pages = [];
+  let offset = 0;
+  sizes.forEach((size, index) => {
+    const take = index === sizes.length - 1 ? Math.max(size, list.length - offset) : size;
+    const page = list.slice(offset, offset + take);
+    if (page.length) pages.push(page);
+    offset += page.length;
+  });
+  return pages.length ? pages : [[]];
+}
+
+function tablePageInterval() {
+  if (wantsPortrait()) return 5 * 1000;
+  return TABLE_PAGE_MS;
 }
 
 /** ????????????? */

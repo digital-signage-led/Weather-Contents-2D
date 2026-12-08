@@ -1189,7 +1189,8 @@ html.is-edit .precip-tod-legend.is-dragging {
 
 /* 近畿一括（6〜7行）: 行間の空きを抑えてアイコンと気温を寄せる */
 .forecast-table[data-rows="6"] .forecast-cell.is-weather,
-.forecast-table[data-rows="7"] .forecast-cell.is-weather {
+.forecast-table[data-rows="7"] .forecast-cell.is-weather,
+.forecast-table.is-packed .forecast-cell.is-weather {
   grid-template-rows: minmax(0, 1.15fr) var(--week-temp-row, 1.4em);
   gap: 1px;
   padding: 1px 2px 2px;
@@ -1374,6 +1375,24 @@ html.is-edit .precip-tod-legend.is-dragging {
 .led-screen[data-shape="portrait"] .forecast-cell.is-pop-metrics .pop-metric-value.is-pop-chance {
   border-bottom: none;
   padding-bottom: 0;
+}
+.led-screen[data-shape="portrait"] .forecast-table.is-packed .forecast-cell.is-pop-metrics {
+  padding: 0;
+  gap: 0;
+}
+.led-screen[data-shape="portrait"] .forecast-table.is-packed .forecast-cell.is-pop-metrics .pop-metric {
+  gap: 0;
+}
+.led-screen[data-shape="portrait"] .forecast-table.is-packed .forecast-cell.is-pop-metrics .pop-metric-label {
+  font-size: min(12px, 18cqw);
+  line-height: 1;
+}
+.led-screen[data-shape="portrait"] .forecast-table.is-packed .forecast-cell.is-pop-metrics .pop-metric-value {
+  font-size: min(16px, 24cqw);
+  line-height: 1;
+}
+.led-screen[data-shape="portrait"] .forecast-table.is-packed .forecast-cell.is-pop-metrics .pop-metric-value small {
+  margin-bottom: 0;
 }
 
 .forecast-city.is-empty,

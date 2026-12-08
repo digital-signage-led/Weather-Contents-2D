@@ -231,9 +231,10 @@ export function tableLayoutTokens(vp, rows = 5, nameChars = 3) {
     };
   }
 
-  const rowCount = Math.max(2, Math.min(7, Number(rows) || 5));
+  const rowCount = Math.max(2, Math.min(12, Number(rows) || 5));
   const dense = rowCount >= 6;
-  const gap = Math.max(3, fluidPx(s, 0.007, 3, 6));
+  const packed = rowCount >= 10;
+  const gap = Math.max(packed ? 2 : 3, fluidPx(s, 0.007, packed ? 2 : 3, packed ? 4 : 6));
   const colGap = Math.max(gap, Math.round(gap * 1.25));
   const pad = fluidPx(s, 0.04, 6, 28);
   const headerTitle = fluidPx(s, 0.092 * chrome, 24, Math.round(58 * chrome));
@@ -249,8 +250,8 @@ export function tableLayoutTokens(vp, rows = 5, nameChars = 3) {
   const innerH = availH - gridPad * 2;
   const cellW = (innerW - cityCol - colGap * 7) / 7;
   /* 日付と曜日の2行。行高は文字サイズから決め、下端を切らない */
-  const dayFont = Math.round(clamp(Math.min(cellW * 0.4, availH * 0.04), 16, 32));
-  const dayHeadH = Math.round(clamp(Math.ceil(dayFont * 2.75), 72, Math.round(availH * 0.2)));
+  const dayFont = Math.round(clamp(Math.min(cellW * 0.4, availH * (packed ? 0.028 : 0.04)), packed ? 13 : 16, packed ? 22 : 32));
+  const dayHeadH = Math.round(clamp(Math.ceil(dayFont * 2.75), packed ? 48 : 72, Math.round(availH * (packed ? 0.1 : 0.2))));
   const cellH = (innerH - dayHeadH - gap * rowCount) / rowCount;
   const cellMin = Math.max(8, Math.min(cellW, cellH));
   const radius = clamp(Math.round(cellMin * 0.12), 4, 14);
