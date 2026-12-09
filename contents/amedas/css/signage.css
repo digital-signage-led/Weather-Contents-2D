@@ -738,11 +738,36 @@ html.is-boot #boot-status { display: flex; }
   color: #fff;
   font-size: 48px;
 }
-.led-screen[data-content="amedas_temp"] .amedas-dot { display: none; }
+.led-screen[data-content="amedas_temp"] .amedas-dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: #123a86;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #123a86;
+  z-index: 4;
+}
 .led-screen[data-content="amedas_temp"] .amedas-lead {
   display: block;
-  height: 2px;
-  background: #1a3a6b;
+  height: 7px;
+  top: -3.5px;
+  background: #123a86;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #fff;
+  z-index: 2;
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-stacked .amedas-label {
+  gap: 0;
+  padding: 3px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(10, 47, 122, 0.24);
+}
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-stacked .amedas-place,
+.led-screen[data-content="amedas_temp"] .amedas-pin.is-stacked .amedas-box {
+  position: static;
+  width: 100%;
+  box-shadow: none;
 }
 .amedas-pin.is-temp-callout .amedas-place,
 .amedas-pin.is-temp-callout .amedas-box {

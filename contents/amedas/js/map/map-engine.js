@@ -218,9 +218,11 @@ function estimateLabelSize(row, showLabels) {
     const padY = 14;
     const nameW = name ? Math.ceil(name.length * nameSize) + padX : 0;
     const nameH = name ? Math.ceil(nameSize * 1.15) + padY : 0;
-    width = Math.max(Math.ceil(label.length * numSize * 0.72) + padX, 64);
-    height = Math.ceil(numSize * 1.15) + padY;
-    return { width, height, label, name, showName, hasArrow, nameW, nameH, split: !!(name && label) };
+    const numW = Math.max(Math.ceil(label.length * numSize * 0.72) + padX, 72);
+    const numH = Math.ceil(numSize * 1.15) + padY;
+    width = Math.max(numW, nameW);
+    height = numH + (name ? nameH + 6 : 0);
+    return { width, height, label, name, showName, hasArrow, stacked: !!(name && label), tempCallout: true };
   } else if (hasArrow) {
     width = Math.max(172, label.length * (selected ? 22 : 18) + 70);
     height = selected ? 58 : 50;
@@ -285,6 +287,133 @@ function placeNameNear(pt, width, height, fits) {
   };
 }
 
+function segmentsCross(a, b) {
+  const orient = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  const o1 = orient(a.from, a.to, b.from);
+  const o2 = orient(a.from, a.to, b.to);
+  const o3 = orient(b.from, b.to, a.from);
+  const o4 = orient(b.from, b.to, a.to);
+  if (o1 === 0 && o2 === 0 && o3 === 0 && o4 === 0) return false;
+  if (o1 === 0 || o2 === 0 || o3 === 0 || o4 === 0) return false;
+  return o1 !== o2 && o3 !== o4;
+}
+
+function segmentHitsRect(from, to, rect, pad = 3) {
+  const left = rect.x - pad;
+  const top = rect.y - pad;
+  const right = rect.x + rect.w + pad;
+  const bottom = rect.y + rect.h + pad;
+  const inside = (p) => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom;
+  if (inside(from) || inside(to)) return true;
+  const edges = [
+    [{ x: left, y: top }, { x: right, y: top }],
+    [{ x: right, y: top }, { x: right, y: bottom }],
+    [{ x: right, y: bottom }, { x: left, y: bottom }],
+    [{ x: left, y: bottom }, { x: left, y: top }]
+  ];
+  return edges.some((edge) => segmentsCross({ from, to }, { from: edge[0], to: edge[1] }));
+}
+
+function leadEnd(rect, pt) {
+  const info = leadStyle(rect, pt);
+  const rad = info.deg * Math.PI / 180;
+  return {
+    x: pt.x + Math.cos(rad) * info.lead,
+    y: pt.y + Math.sin(rad) * info.lead,
+    lead: info.lead,
+    deg: info.deg
+  };
+}
+
+function placeAnchored(pt, width, height, fits, segments, occupied, center) {
+  const base = Math.atan2(pt.y - center.y, pt.x - center.x);
+  const angles = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, Math.PI];
+  let best = null;
+  for (let radius = 70; radius <= 540; radius += 26) {
+    for (const delta of angles) {
+      const angle = base + delta;
+      const next = {
+        x: pt.x + Math.cos(angle) * radius - width / 2,
+        y: pt.y + Math.sin(angle) * radius - height / 2,
+        w: width,
+        h: height
+      };
+      if (!fits(next)) continue;
+      const end = leadEnd(next, pt);
+      const seg = { from: pt, to: { x: end.x, y: end.y } };
+      let through = 0;
+      if (end.lead > 12) {
+        for (const rect of occupied) if (segmentHitsRect(pt, seg.to, rect)) through += 1;
+      }
+      let crosses = 0;
+      for (const other of segments) if (segmentsCross(seg, other)) crosses += 1;
+      if (through === 0 && crosses === 0) return next;
+      const rank = through * 100 + crosses * 20 + Math.abs(delta) + radius / 900;
+      if (!best || rank < best.rank) best = { next, rank };
+    }
+  }
+  if (best) return best.next;
+  return {
+    x: pt.x + 36,
+    y: pt.y - height - 12,
+    w: width,
+    h: height
+  };
+}
+
+function leadStyle(rect, pt) {
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  const dx = cx - pt.x;
+  const dy = cy - pt.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = Math.abs(dx / len);
+  const uy = Math.abs(dy / len);
+  const edge = Math.min(
+    ux > 0.001 ? (rect.w / 2) / ux : Infinity,
+    uy > 0.001 ? (rect.h / 2) / uy : Infinity
+  );
+  return {
+    lead: Math.max(0, len - edge - 8),
+    deg: Math.atan2(dy, dx) * (180 / Math.PI)
+  };
+}
+
+function paintTempLeads(map, laid) {
+  const pane = map.getPane("leadPane");
+  if (!pane) return;
+  pane.replaceChildren();
+  const size = map.getSize();
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "amedas-leads");
+  svg.setAttribute("width", size.x);
+  svg.setAttribute("height", size.y);
+  svg.style.position = "absolute";
+  svg.style.left = "0";
+  svg.style.top = "0";
+  svg.style.overflow = "visible";
+  const add = (x1, y1, x2, y2, color, width) => {
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", x1);
+    line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2);
+    line.setAttribute("y2", y2);
+    line.setAttribute("stroke", color);
+    line.setAttribute("stroke-width", width);
+    line.setAttribute("stroke-linecap", "round");
+    svg.appendChild(line);
+  };
+  for (const item of laid) {
+    if (!item.box?.stacked || !item.rect) continue;
+    const end = leadEnd(item.rect, item.pt);
+    if (end.lead <= 12) continue;
+    add(item.pt.x, item.pt.y, end.x, end.y, "#ffffff", 12);
+    add(item.pt.x, item.pt.y, end.x, end.y, "#123a86", 7);
+  }
+  pane.appendChild(svg);
+}
+
 function placeValueNear(pt, width, height, fits) {
   for (let radius = 48; radius <= 520; radius += 16) {
     const steps = radius < 80 ? 12 : 18;
@@ -342,14 +471,37 @@ function placeLabels(map, rows, showLabels) {
     occupied.push(rect);
     placed.push({ ...item, rect });
   }
-  for (const item of ordered) {
+  const segments = [];
+  const stacked = ordered.filter((item) => item.box?.stacked);
+  const center = stacked.reduce((sum, item) => ({
+    x: sum.x + item.pt.x,
+    y: sum.y + item.pt.y
+  }), { x: 0, y: 0 });
+  if (stacked.length) {
+    center.x /= stacked.length;
+    center.y /= stacked.length;
+  }
+  const queue = ordered.filter((item) => !item.box?.stacked).concat(stacked.slice().sort((a, b) => {
+    if (!!a.row.selected !== !!b.row.selected) return a.row.selected ? -1 : 1;
+    const da = (a.pt.x - center.x) ** 2 + (a.pt.y - center.y) ** 2;
+    const db = (b.pt.x - center.x) ** 2 + (b.pt.y - center.y) ** 2;
+    return db - da;
+  }));
+  for (const item of queue) {
     if (!item.box || item.box.split) {
       if (!item.box) placed.push({ ...item, rect: null });
       continue;
     }
     const { width, height } = item.box;
-    let rect = labelSlots(item.pt, width, height).find(fits) || null;
-    if (!rect) rect = placeValueNear(item.pt, width, height, fits);
+    let rect;
+    if (item.box.stacked) {
+      rect = placeAnchored(item.pt, width, height, fits, segments, occupied, center);
+      const end = leadEnd(rect, item.pt);
+      segments.push({ from: item.pt, to: { x: end.x, y: end.y } });
+    } else {
+      rect = labelSlots(item.pt, width, height).find(fits) || null;
+      if (!rect) rect = placeValueNear(item.pt, width, height, fits);
+    }
     occupied.push(rect);
     placed.push({ ...item, rect });
   }
@@ -401,6 +553,9 @@ export async function createMap(container, { prefecture, point, interactive = fa
   map.createPane("prefStrokePane");
   map.getPane("prefStrokePane").style.zIndex = 460;
   map.getPane("prefStrokePane").style.pointerEvents = "none";
+  map.createPane("leadPane");
+  map.getPane("leadPane").style.zIndex = 500;
+  map.getPane("leadPane").style.pointerEvents = "none";
 
   let fillLayer = null;
   let strokeLayer = null;
@@ -469,7 +624,14 @@ export async function createMap(container, { prefecture, point, interactive = fa
         const showName = !!box?.showName;
         const arrow = box?.hasArrow ? pinArrowSvg(row.arrowDeg) : "";
         let labelHtml = "";
-        if (box?.split && item.nameRect && rect) {
+        if (box?.stacked && rect) {
+          labelHtml = `
+            <div class="amedas-label" style="left:${rect.x - pt.x}px;top:${rect.y - pt.y}px;width:${rect.w}px">
+              ${label ? `<strong class="amedas-box"><span>${label}</span></strong>` : ""}
+              ${showName && name ? `<em class="amedas-place">${name}</em>` : ""}
+            </div>
+          `;
+        } else if (box?.split && item.nameRect && rect) {
           const from = {
             x: item.nameRect.x + item.nameRect.w / 2,
             y: item.nameRect.y + item.nameRect.h / 2
@@ -505,7 +667,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
           `;
         }
         const html = `
-          <div class="amedas-pin ${selected ? "is-selected" : ""} ${box?.split ? "is-temp-callout" : ""} ${row.kind || ""}">
+          <div class="amedas-pin ${selected ? "is-selected" : ""} ${box?.tempCallout || box?.split ? "is-temp-callout" : ""} ${box?.stacked ? "is-stacked" : ""} ${row.kind || ""}">
             ${box?.split ? "" : `<i class="amedas-dot"></i>`}
             ${labelHtml}
           </div>
@@ -523,6 +685,7 @@ export async function createMap(container, { prefecture, point, interactive = fa
           zIndexOffset: selected ? 400 : 0
         }).addTo(stationLayer);
       }
+      paintTempLeads(map, laid);
     },
     invalidate() {
       refresh();
