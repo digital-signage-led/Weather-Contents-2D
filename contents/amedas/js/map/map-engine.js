@@ -212,14 +212,14 @@ function estimateLabelSize(row, showLabels) {
   let width;
   let height;
   if (temp && !hasArrow) {
-    const numSize = selected ? 26 : 20;
-    const nameSize = selected ? 18 : 17;
-    const padX = 14;
-    const padY = 8;
+    const numSize = selected ? 48 : 36;
+    const nameSize = selected ? 32 : 28;
+    const padX = 24;
+    const padY = 14;
     const nameW = name ? Math.ceil(name.length * nameSize) + padX : 0;
-    const nameH = name ? nameSize + padY : 0;
-    width = Math.max(Math.ceil(label.length * numSize * 0.62) + padX, 36);
-    height = numSize + padY;
+    const nameH = name ? Math.ceil(nameSize * 1.15) + padY : 0;
+    width = Math.max(Math.ceil(label.length * numSize * 0.72) + padX, 64);
+    height = Math.ceil(numSize * 1.15) + padY;
     return { width, height, label, name, showName, hasArrow, nameW, nameH, split: !!(name && label) };
   } else if (hasArrow) {
     width = Math.max(172, label.length * (selected ? 22 : 18) + 70);
@@ -262,7 +262,7 @@ function labelSlots(pt, width, height) {
 }
 
 function placeNameNear(pt, width, height, fits) {
-  for (let radius = 0; radius <= 96; radius += 16) {
+  for (let radius = 0; radius <= 160; radius += 20) {
     const steps = radius === 0 ? 1 : 8;
     for (let step = 0; step < steps; step += 1) {
       const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
@@ -286,7 +286,7 @@ function placeNameNear(pt, width, height, fits) {
 }
 
 function placeValueNear(pt, width, height, fits) {
-  for (let radius = 34; radius <= 240; radius += 12) {
+  for (let radius = 48; radius <= 520; radius += 16) {
     const steps = radius < 80 ? 12 : 18;
     for (let step = 0; step < steps; step += 1) {
       const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;

@@ -718,23 +718,25 @@ html.is-boot #boot-status { display: flex; }
   box-sizing: border-box;
 }
 .led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-place {
-  padding: 3px 8px;
-  font-size: 17px;
+  padding: 4px 10px;
+  font-size: 28px;
+  font-weight: 800;
 }
 .led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout .amedas-box {
-  padding: 4px 8px;
-  font-size: 20px;
+  padding: 6px 12px;
+  font-size: 36px;
+  font-weight: 900;
   width: auto;
   height: auto;
   min-width: 0;
 }
 .led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout.is-selected .amedas-place {
-  font-size: 18px;
+  font-size: 32px;
 }
 .led-screen[data-content="amedas_temp"] .amedas-pin.is-temp-callout.is-selected .amedas-box {
   background: #0a2f7a;
   color: #fff;
-  font-size: 26px;
+  font-size: 48px;
 }
 .led-screen[data-content="amedas_temp"] .amedas-dot { display: none; }
 .led-screen[data-content="amedas_temp"] .amedas-lead {
