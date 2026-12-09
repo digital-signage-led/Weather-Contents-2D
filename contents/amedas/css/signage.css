@@ -740,8 +740,8 @@ html.is-boot #boot-status { display: flex; }
 }
 .led-screen[data-content="amedas_temp"] .amedas-dot {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   background: #123a86;
   border: 3px solid #fff;
   box-shadow: 0 0 0 2px #123a86;

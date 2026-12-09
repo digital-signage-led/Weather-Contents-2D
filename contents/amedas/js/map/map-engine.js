@@ -325,37 +325,81 @@ function leadEnd(rect, pt) {
   };
 }
 
-function placeAnchored(pt, width, height, fits, segments, occupied, center) {
-  const base = Math.atan2(pt.y - center.y, pt.x - center.x);
-  const angles = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, Math.PI];
+function overlapArea(a, b) {
+  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (ox <= 0 || oy <= 0) return 0;
+  return ox * oy;
+}
+
+function nearestPoint(pt, points) {
   let best = null;
-  for (let radius = 70; radius <= 540; radius += 26) {
-    for (const delta of angles) {
-      const angle = base + delta;
+  let bestD = Infinity;
+  for (const other of points) {
+    if (other === pt) continue;
+    const dist = Math.hypot(other.x - pt.x, other.y - pt.y);
+    if (dist < bestD) {
+      bestD = dist;
+      best = other;
+    }
+  }
+  return best;
+}
+
+function placeNearStation(pt, width, height, occupied, bounds, points, segments) {
+  const neighbor = nearestPoint(pt, points);
+  const base = neighbor
+    ? Math.atan2(pt.y - neighbor.y, pt.x - neighbor.x)
+    : -Math.PI / 2;
+  const angles = [];
+  for (let step = 0; step < 16; step += 1) {
+    const sign = step % 2 === 0 ? 1 : -1;
+    angles.push(base + sign * Math.ceil(step / 2) * (Math.PI / 8));
+  }
+  const area = Math.max(1, width * height);
+  let loose = null;
+  for (const radius of [64, 88, 112, 138, 166, 196, 236, 280]) {
+    for (const angle of angles) {
       const next = {
         x: pt.x + Math.cos(angle) * radius - width / 2,
         y: pt.y + Math.sin(angle) * radius - height / 2,
         w: width,
         h: height
       };
-      if (!fits(next)) continue;
+      if (
+        next.x < bounds.margin
+        || next.y < bounds.margin
+        || next.x + next.w > bounds.width - bounds.margin
+        || next.y + next.h > bounds.height - bounds.margin
+      ) continue;
+      let overlap = 0;
+      for (const rect of occupied) overlap += overlapArea(next, rect);
+      let covers = 0;
+      for (const other of points) {
+        if (other === pt) continue;
+        if (
+          other.x >= next.x - 4 && other.x <= next.x + next.w + 4
+          && other.y >= next.y - 4 && other.y <= next.y + next.h + 4
+        ) covers += 1;
+      }
       const end = leadEnd(next, pt);
       const seg = { from: pt, to: { x: end.x, y: end.y } };
       let through = 0;
-      if (end.lead > 12) {
+      if (end.lead > 10) {
         for (const rect of occupied) if (segmentHitsRect(pt, seg.to, rect)) through += 1;
       }
       let crosses = 0;
       for (const other of segments) if (segmentsCross(seg, other)) crosses += 1;
-      if (through === 0 && crosses === 0) return next;
-      const rank = through * 100 + crosses * 20 + Math.abs(delta) + radius / 900;
-      if (!best || rank < best.rank) best = { next, rank };
+      if (overlap === 0 && covers === 0 && through === 0 && crosses === 0) return next;
+      if (overlap > area * 0.02 || covers > 0) continue;
+      const rank = through * 50 + crosses * 20 + radius;
+      if (!loose || rank < loose.rank) loose = { next, rank };
     }
   }
-  if (best) return best.next;
+  if (loose) return loose.next;
   return {
-    x: pt.x + 36,
-    y: pt.y - height - 12,
+    x: Math.min(bounds.width - width - bounds.margin, Math.max(bounds.margin, pt.x - width / 2)),
+    y: Math.min(bounds.height - height - bounds.margin, Math.max(bounds.margin, pt.y - height - 16)),
     w: width,
     h: height
   };
@@ -393,23 +437,31 @@ function paintTempLeads(map, laid) {
   svg.style.left = "0";
   svg.style.top = "0";
   svg.style.overflow = "visible";
-  const add = (x1, y1, x2, y2, color, width) => {
-    const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", x1);
-    line.setAttribute("y1", y1);
-    line.setAttribute("x2", x2);
-    line.setAttribute("y2", y2);
-    line.setAttribute("stroke", color);
-    line.setAttribute("stroke-width", width);
-    line.setAttribute("stroke-linecap", "round");
-    svg.appendChild(line);
+  const addPointer = (tip, left, right, color) => {
+    const poly = document.createElementNS(ns, "polygon");
+    poly.setAttribute("points", [tip, left, right].map((p) => `${p.x},${p.y}`).join(" "));
+    poly.setAttribute("fill", color);
+    svg.appendChild(poly);
   };
   for (const item of laid) {
     if (!item.box?.stacked || !item.rect) continue;
     const end = leadEnd(item.rect, item.pt);
-    if (end.lead <= 12) continue;
-    add(item.pt.x, item.pt.y, end.x, end.y, "#ffffff", 12);
-    add(item.pt.x, item.pt.y, end.x, end.y, "#123a86", 7);
+    if (end.lead <= 8) continue;
+    const rad = end.deg * Math.PI / 180;
+    const nx = -Math.sin(rad);
+    const ny = Math.cos(rad);
+    const base = 14;
+    const left = { x: end.x + nx * base, y: end.y + ny * base };
+    const right = { x: end.x - nx * base, y: end.y - ny * base };
+    const tip = { x: item.pt.x, y: item.pt.y };
+    const spread = 5;
+    addPointer(
+      tip,
+      { x: left.x + nx * spread, y: left.y + ny * spread },
+      { x: right.x - nx * spread, y: right.y - ny * spread },
+      "#ffffff"
+    );
+    addPointer(tip, left, right, "#123a86");
   }
   pane.appendChild(svg);
 }
@@ -471,21 +523,17 @@ function placeLabels(map, rows, showLabels) {
     occupied.push(rect);
     placed.push({ ...item, rect });
   }
-  const segments = [];
   const stacked = ordered.filter((item) => item.box?.stacked);
-  const center = stacked.reduce((sum, item) => ({
-    x: sum.x + item.pt.x,
-    y: sum.y + item.pt.y
-  }), { x: 0, y: 0 });
-  if (stacked.length) {
-    center.x /= stacked.length;
-    center.y /= stacked.length;
-  }
+  const points = stacked.map((item) => item.pt);
+  const bounds = { margin, width: size.x, height: size.y };
+  const segments = [];
   const queue = ordered.filter((item) => !item.box?.stacked).concat(stacked.slice().sort((a, b) => {
     if (!!a.row.selected !== !!b.row.selected) return a.row.selected ? -1 : 1;
-    const da = (a.pt.x - center.x) ** 2 + (a.pt.y - center.y) ** 2;
-    const db = (b.pt.x - center.x) ** 2 + (b.pt.y - center.y) ** 2;
-    return db - da;
+    const neighborA = nearestPoint(a.pt, points);
+    const neighborB = nearestPoint(b.pt, points);
+    const da = neighborA ? Math.hypot(a.pt.x - neighborA.x, a.pt.y - neighborA.y) : Infinity;
+    const db = neighborB ? Math.hypot(b.pt.x - neighborB.x, b.pt.y - neighborB.y) : Infinity;
+    return da - db;
   }));
   for (const item of queue) {
     if (!item.box || item.box.split) {
@@ -495,7 +543,7 @@ function placeLabels(map, rows, showLabels) {
     const { width, height } = item.box;
     let rect;
     if (item.box.stacked) {
-      rect = placeAnchored(item.pt, width, height, fits, segments, occupied, center);
+      rect = placeNearStation(item.pt, width, height, occupied, bounds, points, segments);
       const end = leadEnd(rect, item.pt);
       segments.push({ from: item.pt, to: { x: end.x, y: end.y } });
     } else {
