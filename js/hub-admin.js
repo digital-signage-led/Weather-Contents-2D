@@ -365,6 +365,7 @@ function previewSrc() {
     if (point) params.set("point", point.id);
     if (place?.cityId) params.set("city", place.cityId);
     params.set("res", normalizeResolution(state.resolution));
+    params.set("v", "20261210b");
   } else if (category.id === "kikikuru") {
     params.set("pref", area.slug);
     if (place?.cityId) params.set("city", place.cityId);

@@ -8,9 +8,10 @@ const NEIGHBOR_GEOJSON = new URL("../../data/neighbors-signage.geojson", import.
 const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 const SEA = "#6e9bb8";
 
-function nativeZoomFor() {
-  /* 気象庁の降水タイルはズーム6だけに雨が入っている。それ以外は透明な空タイル。 */
-  return 6;
+function nativeZoomFor(urlTemplate = "") {
+  /* 高解像度ナウキャストはズーム8に雨がある。ズーム6だけを引き伸ばすと格子が粗くなる。 */
+  if (String(urlTemplate).includes("/rasrf/")) return 6;
+  return 8;
 }
 
 function tileLooksPresent(img) {
@@ -373,6 +374,23 @@ function mountCrispPrefs(map, geo, neighborGeo) {
       schedule();
     }
   };
+}
+
+export function createSignageLand(map, prefGeo, neighborGeo) {
+  if (!prefGeo) return null;
+  return mountCrispPrefs(map, prefGeo, neighborGeo);
+}
+
+export async function loadSignageLand() {
+  const [prefGeo, neighborGeo] = await Promise.all([
+    loadPrefGeo().catch(() => null),
+    loadNeighborGeo().catch(() => null)
+  ]);
+  return { prefGeo, neighborGeo };
+}
+
+export function fitSignageNational(map, L) {
+  fitInside(map, L.latLngBounds([25.3, 127.2], [47.5, 147.2]), 8, 8, 6);
 }
 
 export async function createMap(container, { prefecture, point, interactive = false }) {
