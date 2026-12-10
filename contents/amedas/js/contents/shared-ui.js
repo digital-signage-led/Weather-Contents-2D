@@ -234,6 +234,35 @@ export function markerKind(contentId, obs) {
   return windTone(obs.wind);
 }
 
+export function splitMapStations(stations, limit = 6) {
+  const rows = Array.isArray(stations) ? stations.filter((row) => row?.station) : [];
+  if (rows.length <= limit) return { map: rows, rest: [] };
+  const selected = rows.find((row) => row.selected) || rows[0];
+  const pending = rows.filter((row) => row !== selected);
+  const chosen = [selected];
+  const distance = (a, b) => {
+    const lat = ((a.station.latitude || 0) + (b.station.latitude || 0)) / 2;
+    const dy = (a.station.latitude || 0) - (b.station.latitude || 0);
+    const dx = ((a.station.longitude || 0) - (b.station.longitude || 0)) * Math.cos(lat * Math.PI / 180);
+    return dx * dx + dy * dy;
+  };
+  while (chosen.length < limit && pending.length) {
+    let best = 0;
+    let bestScore = -1;
+    pending.forEach((row, index) => {
+      const nearest = Math.min(...chosen.map((item) => distance(row, item)));
+      const score = nearest * (row.station.type === "A" ? 1.35 : 1);
+      if (score > bestScore) {
+        bestScore = score;
+        best = index;
+      }
+    });
+    chosen.push(pending.splice(best, 1)[0]);
+  }
+  pending.sort((a, b) => (b.station.latitude || 0) - (a.station.latitude || 0));
+  return { map: chosen, rest: pending };
+}
+
 export function mapMarkerRows(contentId, data, { national = false } = {}) {
   return (data.stations || []).map((row) => {
     const wind = windDirectionInfo(row.obs.windDirection);

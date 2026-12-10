@@ -1,13 +1,13 @@
 import { renderPrecipitation } from "./contents/precipitation.js";
-import { mapMarkerRows } from "./contents/shared-ui.js?v=20261209g";
-import { renderTemperature } from "./contents/temperature.js";
+import { mapMarkerRows, splitMapStations } from "./contents/shared-ui.js?v=20261210a";
+import { renderTemperature } from "./contents/temperature.js?v=20261210a";
 import { arrowSvg, renderWind } from "./contents/wind.js";
 import { getContent } from "./data/contents.js";
 import { NATIONAL_CITIES, nationalCityPoint, nationalCityPoints } from "./data/national-cities.js";
 import { defaultPoint, getPoint, tableStations } from "./data/observation-points.js";
 import { getMunicipality, placePointForMunicipality } from "./data/places.js";
 import { getPrefecture, isJapan, regionOf } from "./data/prefectures.js";
-import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261209g";
+import { createMap, MAP_ATTRIBUTION } from "./map/map-engine.js?v=20261210a";
 import { fetchAmedasBundle, windDirectionInfo } from "./services/amedas.js";
 import { formatStamp, nextAmedasRefreshDelay } from "./services/jma-common.js";
 import { settingsForSignage } from "./store.js";
@@ -129,6 +129,13 @@ function collectEls(root) {
     };
   }
   return buildScreen(root);
+}
+
+function mapStationsFor(contentId, data, national) {
+  const rows = mapMarkerRows(contentId, data, { national });
+  if (national || contentId !== "amedas_temp") return rows;
+  const ids = new Set(splitMapStations(data.stations, 6).map.map((row) => row.station.id));
+  return rows.filter((row) => ids.has(row.station.id));
 }
 
 function pointCaption(national, station) {
@@ -328,7 +335,7 @@ export async function mountSignage(root, options = {}) {
         if (els.okinawaDock) els.okinawaDock.hidden = true;
       } else {
         if (els.nationCards) els.nationCards.hidden = true;
-        mapApi.setStations(mapMarkerRows(content.id, latest, { national }), {
+        mapApi.setStations(mapStationsFor(content.id, latest, national), {
           showLabels: common.showMapLabels !== false
         });
       }

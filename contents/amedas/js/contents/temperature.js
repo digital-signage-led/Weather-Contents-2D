@@ -1,5 +1,5 @@
 import { formatTemp } from "../services/amedas.js";
-import { extrema, rangeBlock, stationCaption, timesBlock } from "./shared-ui.js";
+import { extrema, rangeBlock, splitMapStations, stationCaption, timesBlock } from "./shared-ui.js?v=20261210a";
 
 export function renderTemperature(ctx, data) {
   const settings = ctx.contentSettings || {};
@@ -7,6 +7,8 @@ export function renderTemperature(ctx, data) {
   const value = formatTemp(selected.obs.temp);
   const unit = settings.showUnit === false ? "" : "℃";
   const ext = extrema(data.stations, (row) => row.obs.temp);
+  const side = ctx.prefecture?.national ? [] : splitMapStations(data.stations, 6).rest;
+  ctx.els.panel.classList.toggle("has-side-stations", side.length > 0);
 
   ctx.els.panel.innerHTML = `
     <div class="panel-kicker">アメダス気温</div>
@@ -17,6 +19,7 @@ export function renderTemperature(ctx, data) {
     ${rangeBlock(ext, (v) => Number(v).toFixed(1), unit, ctx.prefecture?.national
       ? { high: "全国最高", low: "全国最低" }
       : { high: "県内最高", low: "県内最低" })}
+    ${sideStationList(side)}
     ${timesBlock({
       dataUpdatedAt: data.reportAt,
       displayUpdatedAt: data.fetchedAt,
@@ -25,4 +28,27 @@ export function renderTemperature(ctx, data) {
     })}
   `;
   return data;
+}
+
+function sideStationList(rows) {
+  if (!rows.length) return "";
+  return `
+    <div class="side-stations">
+      <div class="section-label">その他の地点</div>
+      <ul>
+        ${rows.map((row) => {
+          const temp = row.obs?.temp;
+          const value = temp == null || !Number.isFinite(Number(temp)) ? "—" : Number(temp).toFixed(1);
+          return `<li><span>${escapeHtml(row.station.name)}</span><strong>${value}</strong></li>`;
+        }).join("")}
+      </ul>
+    </div>
+  `;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
